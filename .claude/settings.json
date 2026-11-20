@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "defaultMode": "plan",
+    "allow": [
+      "Bash(pytest *)"
+    ],
+    "ask": [
+      "Edit(./src/**)",
+      "Edit(./main.py)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "includeGitInstructions": false,
+  "attribution": {
+    "sessionUrl": false
+  }
+}
+  
