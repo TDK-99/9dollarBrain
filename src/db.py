@@ -3,9 +3,6 @@
 import os
 
 import psycopg2
-from dotenv import load_dotenv
-
-load_dotenv()
 
 ENVIRONMENTS = ("PROD", "DEV", "BACK")
 DB_PORT = 5432
@@ -25,15 +22,16 @@ def _require_env(key: str) -> str:
     return value
 
 
-def get_connection(env: str, dbname: str | None = None):
+def get_connection(env: str, dbname: str):
     """Open a psycopg2 connection to the given environment.
+
+    Environment variables must already be loaded (e.g. with
+    dotenv.load_dotenv()) before calling this function.
 
     Args:
         env: One of PROD, DEV, BACK (case-insensitive). Selects the
             DB_<ENV>_HOST / DB_<ENV>_USER / DB_<ENV>_PASS variables.
-        dbname: Name of the database to connect to. If omitted, it is not
-            sent and the server/libpq default applies (libpq defaults to
-            the user name).
+        dbname: Name of the database to connect to (e.g. "postgres").
     """
     env = env.upper()
     if env not in ENVIRONMENTS:
@@ -46,8 +44,6 @@ def get_connection(env: str, dbname: str | None = None):
         "password": _require_env(f"DB_{env}_PASS"),
         "sslmode": "verify-full",
         "sslrootcert": os.getenv("DB_SSL_ROOT_CERT", DEFAULT_SSL_ROOT_CERT),
+        "dbname": dbname,
     }
-    if dbname:
-        params["dbname"] = dbname
-
     return psycopg2.connect(**params)
