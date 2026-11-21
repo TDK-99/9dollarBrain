@@ -48,6 +48,7 @@ If you can't tell which side something is on, ask before writing.
 - When I ask for a push/PR, do it only for meaningful work, not one PR per commit.
 - PRs always target `dev`, never `main`/`master`, unless I say otherwise. Rebase `claude` onto `dev` before opening or updating a PR.
 - Commit messages in English, Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:`, `test:` + short description).
+- Commit messages are a single short, descriptive subject line. No body, no description.
 
 ## Compact instructions
 When compacting, preserve: the current task goal and plan status, the list of modified files, the last failing test output verbatim, and decisions I made in this session.
