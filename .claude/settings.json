@@ -6,7 +6,9 @@
     ],
     "ask": [
       "Edit(./src/**)",
-      "Edit(./main.py)"
+      "Edit(./main.py)",
+      "Bash(git push *)",
+      "Bash(gh pr create *)"
     ],
     "deny": [
       "Read(./.env)",
@@ -18,4 +20,3 @@
     "sessionUrl": false
   }
 }
-  
