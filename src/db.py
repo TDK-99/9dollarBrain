@@ -25,24 +25,29 @@ def _require_env(key: str) -> str:
     return value
 
 
-def get_connection(env: str, dbname: str):
+def get_connection(env: str, dbname: str | None = None):
     """Open a psycopg2 connection to the given environment.
 
     Args:
         env: One of PROD, DEV, BACK (case-insensitive). Selects the
             DB_<ENV>_HOST / DB_<ENV>_USER / DB_<ENV>_PASS variables.
-        dbname: Name of the database to connect to.
+        dbname: Name of the database to connect to. If omitted, it is not
+            sent and the server/libpq default applies (libpq defaults to
+            the user name).
     """
     env = env.upper()
     if env not in ENVIRONMENTS:
         raise ValueError(f"Unknown environment {env!r}, expected one of {ENVIRONMENTS}")
 
-    return psycopg2.connect(
-        host=_require_env(f"DB_{env}_HOST"),
-        port=DB_PORT,
-        user=_require_env(f"DB_{env}_USER"),
-        password=_require_env(f"DB_{env}_PASS"),
-        dbname=dbname,
-        sslmode="verify-full",
-        sslrootcert=os.getenv("DB_SSL_ROOT_CERT", DEFAULT_SSL_ROOT_CERT),
-    )
+    params = {
+        "host": _require_env(f"DB_{env}_HOST"),
+        "port": DB_PORT,
+        "user": _require_env(f"DB_{env}_USER"),
+        "password": _require_env(f"DB_{env}_PASS"),
+        "sslmode": "verify-full",
+        "sslrootcert": os.getenv("DB_SSL_ROOT_CERT", DEFAULT_SSL_ROOT_CERT),
+    }
+    if dbname:
+        params["dbname"] = dbname
+
+    return psycopg2.connect(**params)
