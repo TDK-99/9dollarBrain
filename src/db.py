@@ -46,4 +46,6 @@ def get_connection(env: str, dbname: str):
         "sslrootcert": os.getenv("DB_SSL_ROOT_CERT", DEFAULT_SSL_ROOT_CERT),
         "dbname": dbname,
     }
-    return psycopg2.connect(**params)
+    connection = psycopg2.connect(**params)
+    print(f"Connected to {env} (db={dbname})")
+    return connection
