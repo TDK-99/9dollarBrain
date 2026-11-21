@@ -6,11 +6,22 @@
     ],
     "ask": [
       "Edit(./src/**)",
-      "Edit(./main.py)"
+      "Edit(./main.py)",
+      "Bash(git push *)",
+      "Bash(gh pr create *)"
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)"
+      "Read(./.env.*)",
+      "Bash(cat *.env*)",
+      "Bash(less *.env*)",
+      "Bash(more *.env*)",
+      "Bash(head *.env*)",
+      "Bash(tail *.env*)",
+      "Bash(grep *.env*)",
+      "Bash(source *.env*)",
+      "Bash(printenv*)",
+      "Bash(env)"
     ]
   },
   "includeGitInstructions": false,
@@ -18,4 +29,3 @@
     "sessionUrl": false
   }
 }
-  
