@@ -51,26 +51,38 @@ def format_records(records: dict[str, list[dict]]) -> str:
     return "\n\n---\n\n".join(blocks)
 
 
-def answer_question(question: str) -> str:
-    """Find the stored records that answer the question and return them as Markdown."""
+def search_records(question: str) -> tuple[dict[str, list[dict]] | None, str | None]:
+    """Find the stored records relevant to the question.
+
+    Returns:
+        The records, or None and a message explaining why nothing was returned.
+    """
     try:
         catalog = fetch_catalog()
     except psycopg2.Error as exc:
-        return f"**Search failed**: database error ({type(exc).__name__})."
+        return None, f"**Search failed**: database error ({type(exc).__name__})."
     if not catalog["info"] and not catalog["contact"]:
-        return "Nothing is stored yet."
+        return None, "Nothing is stored yet."
 
     try:
         selection = read_agent(question, catalog)
     except (errors.APIError, ValueError) as exc:
-        return f"**Search failed**: AI error ({type(exc).__name__})."
+        return None, f"**Search failed**: AI error ({type(exc).__name__})."
 
     try:
         records = fetch_records(selection.info_ids, selection.contact_ids)
     except psycopg2.Error as exc:
-        return f"**Search failed**: database error ({type(exc).__name__})."
+        return None, f"**Search failed**: database error ({type(exc).__name__})."
     if not records["info"] and not records["contact"]:
-        return "No stored record matches your question."
+        return None, "No stored record matches your question."
+    return records, None
+
+
+def answer_question(question: str) -> str:
+    """Find the stored records that answer the question and return them as Markdown."""
+    records, message = search_records(question)
+    if records is None:
+        return message
     return format_records(records)
 
 
