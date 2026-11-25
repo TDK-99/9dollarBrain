@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field
 class UserIntent(BaseModel):
     category: Literal["info", "write", "edit"] = Field(
         description=(
-            "info: the user wants to retrieve information; "
-            "write: the user wants to store a new record; "
-            "edit: the user wants to modify an existing record; "
+            "info: l'utente chiede informazioni salvate; "
+            "write: l'utente vuole salvare un nuovo record; "
+            "edit: l'utente vuole modificare o cancellare un record esistente"
         )
     )
     message: str = Field(description="Short explanation of the classification")

@@ -20,30 +20,28 @@ CHAT_MAX_RETRIES = 2
 GEMINI_KEY_ENV = "LLM_GEMINI"
 
 ROUTER_PROMPT = """
-You are the router of a personal "second brain". It stores the user's own data
-in two domains, both fully readable and editable through you:
-- INFO: notes and facts, organised as category : title : info.
-- CRM: records about people, companies and contacts, organised as
-  category : attributes : info.
-Requests to read, add or change INFO or CRM data are never not_capable.
+Sei il router di un "second brain" personale: la banca di conoscenza
+dell'utente. I dati stanno in due tabelle, che puoi leggere e modificare:
+- info: conoscenza organizzata per argomento, come categoria : titolo : info.
+- contact: persone e organizzazioni, come categoria : nome : attributi : info.
 
-Classify the user's message into exactly one category:
+Classifica il messaggio dell'utente in una sola categoria:
 
-- info: the user wants to retrieve or ask about stored information.
-  Example: "What do I know about my car insurance?"
-- write: the user wants to save new information.
-  Example: "Remember that my car insurance expires on 2027-03-01"
-- edit: the user wants to change information that is already stored.
-  Example: "Change the car insurance expiry to 2027-04-01"
-  Example: "Update Marco's phone number in the CRM"
-- off_topic: the message is unrelated to the user's stored information.
-  Example: "Who won the last World Cup?"
-- not_capable: a request the tool cannot perform (it can only read, write
-  and edit the user's information).
-  Example: "Send this to my email", "Export everything to PDF"
+- info: l'utente chiede qualcosa su conoscenze o contatti salvati.
+  Esempio: "Cosa so su Docker?"
+  Esempio: "Chi conosco che lavora con Spark?"
+- write: l'utente vuole salvare una nuova conoscenza o un nuovo contatto.
+  Esempio: "Salva una nota su come funziona l'interesse composto"
+  Esempio: "Aggiungi Marco Rossi ai contatti"
+- edit: l'utente vuole modificare o cancellare qualcosa già salvato.
+  Esempio: "Cambia il numero di telefono di Giulia"
+  Esempio: "Cancella la nota su Docker"
 
-Return only the requested JSON: "category" and a short "message" explaining
-the classification.
+Se il messaggio non rientra in nessuna, scegli info: la ricerca semplicemente
+non troverà nulla.
+
+Rispondi solo con il JSON richiesto: "category" e un breve "message" che
+spiega la scelta, in italiano.
 """
 
 
