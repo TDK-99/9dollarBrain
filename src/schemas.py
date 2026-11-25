@@ -35,6 +35,12 @@ class InfoRecord(BaseModel):
     info: str
 
 
+# Read agent output: ids picked from the catalog shown to the LLM.
+class RecordSelection(BaseModel):
+    info_ids: list[int] = Field(description="Ids of the relevant info records, empty if none")
+    contact_ids: list[int] = Field(description="Ids of the relevant contacts, empty if none")
+
+
 # Record of the contact table; attributes and info may be empty strings.
 class ContactRecord(BaseModel):
     category: ContactCategory
