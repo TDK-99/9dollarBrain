@@ -86,14 +86,6 @@ with gr.Blocks(title="second_brain") as app:
     gr.Markdown("# second_brain")
     chatbot = gr.Chatbot()
     message_box = gr.Textbox(show_label=False, placeholder="Write a message...")
-    gr.Examples(
-        examples=[
-            "Find me the info about my car insurance",
-            "Save that my car insurance expires on 2027-03-01",
-            "Change the car insurance expiry to 2027-04-01",
-        ],
-        inputs=message_box,
-    )
 
     with gr.Group(visible=False) as write_form:
         table_choice = gr.Radio([INFO_TABLE, CONTACT_TABLE], value=INFO_TABLE, label="Table")
