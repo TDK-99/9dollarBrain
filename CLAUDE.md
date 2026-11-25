@@ -17,6 +17,7 @@
 ## Gotchas
 <!-- Only what Claude can't see in the code: env vars, decisions not in the repo. -->
 - Secrets live in `.env`. Never read, print or log their values.
+- LLM prompts (in `src/ai_agent.py`) are written in Italian; code, comments and commits stay in English.
 
 ## Working mode: pair programming, not delegation
 I own the code and every decision. The goal is to ship while staying technically sharp.
