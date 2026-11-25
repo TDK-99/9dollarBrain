@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 
 from src.ai_agent import router_agent, write_agent
 from src.repository import insert_record
-from src.schemas import ContactRecord, InfoRecord
+from src.schemas import CONTACT_CATEGORIES, INFO_CATEGORIES, ContactRecord, InfoRecord
 
 INFO_TABLE = "info"
 CONTACT_TABLE = "contact"
@@ -41,6 +41,7 @@ def switch_table(table: str):
     """Adapt the form fields to the selected table."""
     is_contact = table == CONTACT_TABLE
     return (
+        gr.update(choices=CONTACT_CATEGORIES if is_contact else INFO_CATEGORIES, value=None),
         gr.update(label="Name" if is_contact else "Title"),
         gr.update(visible=is_contact),
     )
@@ -96,7 +97,7 @@ with gr.Blocks(title="second_brain") as app:
 
     with gr.Group(visible=False) as write_form:
         table_choice = gr.Radio([INFO_TABLE, CONTACT_TABLE], value=INFO_TABLE, label="Table")
-        category_box = gr.Textbox(label="Category")
+        category_box = gr.Dropdown(INFO_CATEGORIES, value=None, label="Category")
         title_box = gr.Textbox(label="Title")
         attributes_box = gr.Textbox(label="Attributes", visible=False)
         info_box = gr.Textbox(label="Info", lines=4)
@@ -111,7 +112,7 @@ with gr.Blocks(title="second_brain") as app:
     table_choice.change(
         switch_table,
         inputs=table_choice,
-        outputs=[title_box, attributes_box],
+        outputs=[category_box, title_box, attributes_box],
     )
     save_button.click(
         submit_form,

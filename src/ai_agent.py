@@ -101,6 +101,8 @@ def _guardrail_violation(
     original: InfoRecord | ContactRecord, improved: InfoRecord | ContactRecord
 ) -> str | None:
     """Return why the improved record must be rejected, or None if it is acceptable."""
+    if improved.category != original.category:
+        return "category changed"
     if isinstance(original, ContactRecord) and improved.name != original.name:
         return "contact name changed"
 

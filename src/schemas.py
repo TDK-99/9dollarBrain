@@ -1,6 +1,6 @@
 """Pydantic schemas used as structured LLM outputs (Gemini response_schema)."""
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field
 
@@ -17,16 +17,27 @@ class UserIntent(BaseModel):
     message: str = Field(description="Short explanation of the classification")
 
 
+# Fixed categories: single source for the form, the validation and the LLM schema.
+InfoCategory = Literal[
+    "tech", "science", "economy", "society", "culture",
+    "language", "lifestyle", "personal", "other",
+]
+ContactCategory = Literal["family", "friend", "work", "service", "other"]
+
+INFO_CATEGORIES = list(get_args(InfoCategory))
+CONTACT_CATEGORIES = list(get_args(ContactCategory))
+
+
 # Record of the info table, before and after the AI clean-up.
 class InfoRecord(BaseModel):
-    category: str
+    category: InfoCategory
     title: str
     info: str
 
 
 # Record of the contact table; attributes and info may be empty strings.
 class ContactRecord(BaseModel):
-    category: str
+    category: ContactCategory
     name: str
     attributes: str
     info: str
