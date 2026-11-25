@@ -15,3 +15,18 @@ class UserIntent(BaseModel):
         )
     )
     message: str = Field(description="Short explanation of the classification")
+
+
+# Record of the info table, before and after the AI clean-up.
+class InfoRecord(BaseModel):
+    category: str
+    title: str
+    info: str
+
+
+# Record of the contact table; attributes and info may be empty strings.
+class ContactRecord(BaseModel):
+    category: str
+    name: str
+    attributes: str
+    info: str
