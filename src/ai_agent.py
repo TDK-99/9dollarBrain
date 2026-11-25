@@ -56,7 +56,7 @@ def get_client() -> genai.Client:
 
 
 def router_agent(message: str) -> UserIntent:
-    """Classify the user message into info / write / edit / off_topic / not_capable.
+    """Classify the user message into info / write / edit
 
     Args:
         message: Raw user message from the chat.
