@@ -24,13 +24,13 @@ CREATE TABLE contact (
     UNIQUE (category, name)
 );
 
--- One row per write/edit
+-- One row per write/edit/delete
 CREATE TABLE audit_log (
     id          BIGSERIAL PRIMARY KEY,
     table_name  TEXT NOT NULL CHECK (table_name IN ('info', 'contact')),
     record_id   BIGINT NOT NULL,
-    action      TEXT NOT NULL CHECK (action IN ('write', 'edit')),
+    action      TEXT NOT NULL CHECK (action IN ('write', 'edit', 'delete')),
     old_value   TEXT,
-    new_value   TEXT NOT NULL,
+    new_value   TEXT,                   -- NULL for delete
     changed_at  TIMESTAMP NOT NULL DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 );
