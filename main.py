@@ -4,9 +4,12 @@ Run: .venv/bin/python main.py  → open the local URL printed in the terminal.
 """
 
 import gradio as gr
+import psycopg2
 from dotenv import load_dotenv
 
-from src.ai_agent import router_agent
+from src.ai_agent import router_agent, write_agent
+from src.repository import insert_record
+from src.schemas import ContactRecord, InfoRecord
 
 INFO_TABLE = "info"
 CONTACT_TABLE = "contact"
@@ -44,7 +47,7 @@ def switch_table(table: str):
 
 
 def submit_form(table: str, category: str, title: str, attributes: str, info: str) -> str:
-    """Validate the form. Nothing is stored yet: the insert is not implemented."""
+    """Validate the form, let the AI clean the record up, then insert it."""
     category, title, attributes, info = (
         (value or "").strip() for value in (category, title, attributes, info)
     )
@@ -59,7 +62,23 @@ def submit_form(table: str, category: str, title: str, attributes: str, info: st
     if missing:
         return f"Missing fields: {', '.join(missing)}"
 
-    return f"Form is valid for `{table}`. **Not saved yet**: the insert is not implemented."
+    if table == CONTACT_TABLE:
+        original = ContactRecord(category=category, name=title, attributes=attributes, info=info)
+    else:
+        original = InfoRecord(category=category, title=title, info=info)
+
+    record, kept_reason = write_agent(original)
+    try:
+        record_id = insert_record(record, original)
+    except psycopg2.errors.UniqueViolation:
+        return "**Not saved**: a record with this category and title/name already exists."
+    except psycopg2.Error as exc:
+        # The message may contain the host: show only the error type.
+        return f"**Not saved**: database error ({type(exc).__name__})."
+
+    saved = "\n".join(f"- {field}: {value}" for field, value in record.model_dump().items())
+    note = f"AI changes discarded: {kept_reason}." if kept_reason else "Cleaned up by AI."
+    return f"**Saved** in `{table}` (id {record_id}). {note}\n\n{saved}"
 
 
 with gr.Blocks(title="second_brain") as app:
