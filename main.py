@@ -9,7 +9,13 @@ from dotenv import load_dotenv
 from google.genai import errors
 
 from src.ai_agent import read_agent, router_agent, write_agent
-from src.repository import fetch_catalog, fetch_records, insert_record
+from src.repository import (
+    delete_record,
+    fetch_catalog,
+    fetch_records,
+    insert_record,
+    update_record,
+)
 from src.schemas import CONTACT_CATEGORIES, INFO_CATEGORIES, ContactRecord, InfoRecord
 
 INFO_TABLE = "info"
@@ -17,27 +23,40 @@ CONTACT_TABLE = "contact"
 
 
 def handle_message(message: str, history: list):
-    """Route the message; show the write form only for the write category.
+    """Route the message: answer info questions, open the write or the edit form.
 
-    Returns the updated history, the cleared textbox and the form visibility.
+    Returns the updated history, the cleared textbox, the visibility of the
+    write and edit forms, the edit candidates and the record selector update.
     """
     if not message.strip():
-        return history, "", gr.update()
+        return history, "", gr.update(), gr.update(), gr.update(), gr.update()
 
     intent = router_agent(message)
     print(f"[router] category={intent.category}")
-    is_write = intent.category == "write"
-    reply = f"**Category:** {intent.category}\n\n{intent.message}"
-    if is_write:
-        reply += "\n\nFill in the form below."
-    elif intent.category == "info":
+    candidates = {}
+    if intent.category == "write":
+        reply = f"**Category:** write\n\n{intent.message}\n\nFill in the form below."
+    elif intent.category == "edit":
+        records, reply = search_records(message)
+        if records is not None:
+            candidates = edit_candidates(records)
+            reply = f"Found {len(candidates)} record(s): pick one in the edit form below."
+    else:
         reply = answer_question(message)
 
     history = history + [
         {"role": "user", "content": message},
         {"role": "assistant", "content": reply},
     ]
-    return history, "", gr.update(visible=is_write)
+    choices = [(item["label"], key) for key, item in candidates.items()]
+    return (
+        history,
+        "",
+        gr.update(visible=intent.category == "write"),
+        gr.update(visible=bool(candidates)),
+        candidates,
+        gr.update(choices=choices, value=choices[0][1] if choices else None),
+    )
 
 
 def format_records(records: dict[str, list[dict]]) -> str:
@@ -160,6 +179,113 @@ def submit_form(table: str, category: str, title: str, attributes: str, info: st
     return _form_result(f"**Saved** in `{table}` (id {record_id}). {note}\n\n{saved}", saved=True)
 
 
+
+def edit_candidates(records: dict[str, list[dict]]) -> dict[str, dict]:
+    """Key every found record as '<table>:<id>' with its row and a menu label."""
+    candidates = {}
+    for table, title_field in ((INFO_TABLE, "title"), (CONTACT_TABLE, "name")):
+        for row in records[table]:
+            candidates[f"{table}:{row['id']}"] = {
+                "table": table,
+                "row": row,
+                "label": f"{table} · {row[title_field]} ({row['category']})",
+            }
+    return candidates
+
+
+def load_edit_record(key: str | None, candidates: dict) -> tuple:
+    """Fill the edit form with the selected record."""
+    item = candidates.get(key) if key else None
+    if item is None:
+        return tuple(gr.update() for _ in range(5)) + (gr.update(visible=False), "")
+    row, is_contact = item["row"], item["table"] == CONTACT_TABLE
+    return (
+        gr.update(value=item["table"]),
+        gr.update(
+            choices=CONTACT_CATEGORIES if is_contact else INFO_CATEGORIES, value=row["category"]
+        ),
+        gr.update(
+            label="Name" if is_contact else "Title",
+            value=row["name"] if is_contact else row["title"],
+        ),
+        gr.update(visible=is_contact, value=row.get("attributes") or ""),
+        gr.update(value=row["info"] or ""),
+        gr.update(visible=False),
+        "",
+    )
+
+
+def _edit_done(history: list, message: str) -> tuple:
+    """Report the result in the chat and close the edit form."""
+    history = history + [{"role": "assistant", "content": message}]
+    return history, gr.update(visible=False), "", gr.update(visible=False)
+
+
+def _edit_error(history: list, message: str) -> tuple:
+    """Keep the form open with the fields as typed and show the error."""
+    return history, gr.update(), message, gr.update(visible=False)
+
+
+def update_form(
+    key: str | None,
+    candidates: dict,
+    category: str,
+    title: str,
+    attributes: str,
+    info: str,
+    history: list,
+) -> tuple:
+    """Validate the edit form, let the AI clean it up, then update the record."""
+    item = candidates.get(key) if key else None
+    if item is None:
+        return _edit_error(history, "Pick a record first.")
+    table = item["table"]
+    original, error = build_record(table, category, title, attributes, info)
+    if original is None:
+        return _edit_error(history, error)
+
+    record, kept_reason = write_agent(original)
+    try:
+        update_record(item["row"]["id"], record, original)
+    except psycopg2.errors.UniqueViolation:
+        return _edit_error(
+            history, "**Not updated**: a record with this category and title/name already exists."
+        )
+    except LookupError:
+        return _edit_error(history, "**Not updated**: the record no longer exists.")
+    except psycopg2.Error as exc:
+        return _edit_error(history, f"**Not updated**: database error ({type(exc).__name__}).")
+
+    saved = "\n".join(f"- {field}: {value}" for field, value in record.model_dump().items())
+    note = f"AI changes discarded: {kept_reason}." if kept_reason else "Cleaned up by AI."
+    return _edit_done(history, f"**Updated** `{item['label']}`. {note}\n\n{saved}")
+
+
+def ask_delete(key: str | None, candidates: dict) -> tuple:
+    """First click on Delete: ask for confirmation, delete nothing yet."""
+    item = candidates.get(key) if key else None
+    if item is None:
+        return "Pick a record first.", gr.update(visible=False)
+    return (
+        f"Delete `{item['label']}`? Press **Confirm delete** to proceed.",
+        gr.update(visible=True),
+    )
+
+
+def confirm_delete(key: str | None, candidates: dict, history: list) -> tuple:
+    """Second click: delete the record."""
+    item = candidates.get(key) if key else None
+    if item is None:
+        return _edit_error(history, "Pick a record first.")
+    try:
+        delete_record(item["table"], item["row"]["id"])
+    except LookupError:
+        return _edit_error(history, "**Not deleted**: the record no longer exists.")
+    except psycopg2.Error as exc:
+        return _edit_error(history, f"**Not deleted**: database error ({type(exc).__name__}).")
+    return _edit_done(history, f"**Deleted** `{item['label']}`.")
+
+
 with gr.Blocks(title="second_brain") as app:
     gr.Markdown("# second_brain")
     chatbot = gr.Chatbot()
@@ -174,10 +300,55 @@ with gr.Blocks(title="second_brain") as app:
         save_button = gr.Button("Save", variant="primary")
         form_status = gr.Markdown()
 
+    candidates_state = gr.State({})
+    with gr.Group(visible=False) as edit_form:
+        edit_record_choice = gr.Dropdown(choices=[], value=None, label="Record")
+        edit_table = gr.Textbox(label="Table", interactive=False)
+        edit_category = gr.Dropdown(INFO_CATEGORIES, value=None, label="Category")
+        edit_title = gr.Textbox(label="Title")
+        edit_attributes = gr.Textbox(label="Attributes", visible=False)
+        edit_info = gr.Textbox(label="Info", lines=4)
+        with gr.Row():
+            update_button = gr.Button("Update", variant="primary")
+            delete_button = gr.Button("Delete", variant="stop")
+            confirm_delete_button = gr.Button("Confirm delete", variant="stop", visible=False)
+        edit_status = gr.Markdown()
+
+    edit_fields = [edit_table, edit_category, edit_title, edit_attributes, edit_info]
+
     message_box.submit(
         handle_message,
         inputs=[message_box, chatbot],
-        outputs=[chatbot, message_box, write_form],
+        outputs=[
+            chatbot, message_box, write_form, edit_form, candidates_state, edit_record_choice
+        ],
+    ).then(
+        load_edit_record,
+        inputs=[edit_record_choice, candidates_state],
+        outputs=[*edit_fields, confirm_delete_button, edit_status],
+    )
+    edit_record_choice.input(
+        load_edit_record,
+        inputs=[edit_record_choice, candidates_state],
+        outputs=[*edit_fields, confirm_delete_button, edit_status],
+    )
+    update_button.click(
+        update_form,
+        inputs=[
+            edit_record_choice, candidates_state, edit_category, edit_title,
+            edit_attributes, edit_info, chatbot,
+        ],
+        outputs=[chatbot, edit_form, edit_status, confirm_delete_button],
+    )
+    delete_button.click(
+        ask_delete,
+        inputs=[edit_record_choice, candidates_state],
+        outputs=[edit_status, confirm_delete_button],
+    )
+    confirm_delete_button.click(
+        confirm_delete,
+        inputs=[edit_record_choice, candidates_state, chatbot],
+        outputs=[chatbot, edit_form, edit_status, confirm_delete_button],
     )
     table_choice.change(
         switch_table,
