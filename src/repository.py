@@ -1,4 +1,4 @@
-"""Database writes, built on the fixed SQL templates in sql/."""
+"""Database reads and writes, built on the fixed SQL templates in sql/."""
 
 import json
 from pathlib import Path
@@ -8,7 +8,9 @@ from src.schemas import ContactRecord, InfoRecord
 
 DB_ENV = "DEV"
 DB_NAME = "second_brain"
-INSERT_FILE = Path(__file__).resolve().parent.parent / "sql" / "insert_data.sql"
+SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
+INSERT_FILE = SQL_DIR / "insert_data.sql"
+SELECT_FILE = SQL_DIR / "select_data.sql"
 
 
 def load_queries(path: Path) -> dict[str, str]:
@@ -51,3 +53,43 @@ def insert_record(
     finally:
         conn.close()
     return record_id
+
+
+def _select(cur, sql: str, params: dict | None = None) -> list[dict]:
+    """Run a query and return the rows as dicts keyed by column name."""
+    cur.execute(sql, params)
+    columns = [column.name for column in cur.description]
+    return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
+def fetch_catalog() -> dict[str, list[dict]]:
+    """Return id, category and title/name of every info and contact record."""
+    queries = load_queries(SELECT_FILE)
+    conn = get_connection(DB_ENV, DB_NAME)
+    try:
+        with conn, conn.cursor() as cur:
+            return {
+                "info": _select(cur, queries["info_catalog"]),
+                "contact": _select(cur, queries["contact_catalog"]),
+            }
+    finally:
+        conn.close()
+
+
+def fetch_records(info_ids: list[int], contact_ids: list[int]) -> dict[str, list[dict]]:
+    """Return the full info and contact records with the given ids."""
+    queries = load_queries(SELECT_FILE)
+    records = {"info": [], "contact": []}
+    if not info_ids and not contact_ids:
+        return records
+
+    conn = get_connection(DB_ENV, DB_NAME)
+    try:
+        with conn, conn.cursor() as cur:
+            if info_ids:
+                records["info"] = _select(cur, queries["info_by_ids"], {"ids": info_ids})
+            if contact_ids:
+                records["contact"] = _select(cur, queries["contact_by_ids"], {"ids": contact_ids})
+    finally:
+        conn.close()
+    return records
