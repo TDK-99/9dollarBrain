@@ -102,3 +102,4 @@ Purpose: manage interactions (PRs) and keep a change from breaking the whole sys
 - **Hosting / frontend stack:** which EXT HOST and which framework for web and mobile?
 - **Backup:** frequency, retention, restore procedure.
 - **CI:** which checks are required (tests, lint, migrations)?
+- **Document alignment:** the sections above still need updating for TiDB Cloud Starter in PostgreSQL-compatible mode (preview; §9 "TiDB → SQLite" still says MySQL) and for Gradio as the chat interface.
