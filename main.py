@@ -84,7 +84,21 @@ def switch_table(table: str):
     )
 
 
-def submit_form(table: str, category: str, title: str, attributes: str, info: str) -> str:
+def _form_result(status: str, saved: bool) -> tuple:
+    """Status message plus updates for category, title, attributes and info.
+
+    The fields are cleared only after a successful save, so a failed save keeps
+    what the user typed.
+    """
+    # One update object per field: Gradio consumes each object when applying it.
+    if saved:
+        fields = [gr.update(value=None)] + [gr.update(value="") for _ in range(3)]
+    else:
+        fields = [gr.update() for _ in range(4)]
+    return (status, *fields)
+
+
+def submit_form(table: str, category: str, title: str, attributes: str, info: str) -> tuple:
     """Validate the form, let the AI clean the record up, then insert it."""
     category, title, attributes, info = (
         (value or "").strip() for value in (category, title, attributes, info)
@@ -98,7 +112,7 @@ def submit_form(table: str, category: str, title: str, attributes: str, info: st
 
     missing = [label for label, value in required.items() if not value]
     if missing:
-        return f"Missing fields: {', '.join(missing)}"
+        return _form_result(f"Missing fields: {', '.join(missing)}", saved=False)
 
     if table == CONTACT_TABLE:
         original = ContactRecord(category=category, name=title, attributes=attributes, info=info)
@@ -109,14 +123,17 @@ def submit_form(table: str, category: str, title: str, attributes: str, info: st
     try:
         record_id = insert_record(record, original)
     except psycopg2.errors.UniqueViolation:
-        return "**Not saved**: a record with this category and title/name already exists."
+        return _form_result(
+            "**Not saved**: a record with this category and title/name already exists.",
+            saved=False,
+        )
     except psycopg2.Error as exc:
         # The message may contain the host: show only the error type.
-        return f"**Not saved**: database error ({type(exc).__name__})."
+        return _form_result(f"**Not saved**: database error ({type(exc).__name__}).", saved=False)
 
     saved = "\n".join(f"- {field}: {value}" for field, value in record.model_dump().items())
     note = f"AI changes discarded: {kept_reason}." if kept_reason else "Cleaned up by AI."
-    return f"**Saved** in `{table}` (id {record_id}). {note}\n\n{saved}"
+    return _form_result(f"**Saved** in `{table}` (id {record_id}). {note}\n\n{saved}", saved=True)
 
 
 with gr.Blocks(title="second_brain") as app:
@@ -146,7 +163,7 @@ with gr.Blocks(title="second_brain") as app:
     save_button.click(
         submit_form,
         inputs=[table_choice, category_box, title_box, attributes_box, info_box],
-        outputs=form_status,
+        outputs=[form_status, category_box, title_box, attributes_box, info_box],
     )
 
 if __name__ == "__main__":
