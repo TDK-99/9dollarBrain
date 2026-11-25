@@ -11,6 +11,7 @@ DB_NAME = "second_brain"
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 INSERT_FILE = SQL_DIR / "insert_data.sql"
 SELECT_FILE = SQL_DIR / "select_data.sql"
+UPDATE_FILE = SQL_DIR / "update_data.sql"
 
 
 def load_queries(path: Path) -> dict[str, str]:
@@ -93,3 +94,79 @@ def fetch_records(info_ids: list[int], contact_ids: list[int]) -> dict[str, list
     finally:
         conn.close()
     return records
+
+
+def _table_of(record: InfoRecord | ContactRecord) -> str:
+    return "contact" if isinstance(record, ContactRecord) else "info"
+
+
+def _current_row(cur, table: str, record_id: int) -> dict:
+    """Return the stored row, or raise LookupError if it no longer exists."""
+    queries = load_queries(SELECT_FILE)
+    rows = _select(cur, queries[f"{table}_by_ids"], {"ids": [record_id]})
+    if not rows:
+        raise LookupError(f"{table} record {record_id} not found")
+    return rows[0]
+
+
+def update_record(
+    record_id: int, record: InfoRecord | ContactRecord, original: InfoRecord | ContactRecord
+) -> None:
+    """Update the record and log old and new values in one transaction.
+
+    Args:
+        record_id: Id of the row to update.
+        record: Values to store.
+        original: Values typed by the user, kept in the audit log.
+
+    Raises:
+        LookupError: The record no longer exists.
+    """
+    table = _table_of(record)
+    queries = load_queries(UPDATE_FILE)
+    conn = get_connection(DB_ENV, DB_NAME)
+    try:
+        with conn, conn.cursor() as cur:
+            old_row = _current_row(cur, table, record_id)
+            cur.execute(queries[f"update_{table}"], {**record.model_dump(), "id": record_id})
+            new_value = {"original": original.model_dump(), "saved": record.model_dump()}
+            cur.execute(
+                queries["insert_audit_change"],
+                {
+                    "table_name": table,
+                    "record_id": record_id,
+                    "action": "edit",
+                    "old_value": json.dumps(old_row, ensure_ascii=False),
+                    "new_value": json.dumps(new_value, ensure_ascii=False),
+                },
+            )
+    finally:
+        conn.close()
+
+
+def delete_record(table: str, record_id: int) -> None:
+    """Delete the record and log its last values in one transaction.
+
+    Raises:
+        LookupError: The record no longer exists.
+    """
+    if table not in ("info", "contact"):
+        raise ValueError(f"Unknown table {table!r}")
+    queries = load_queries(UPDATE_FILE)
+    conn = get_connection(DB_ENV, DB_NAME)
+    try:
+        with conn, conn.cursor() as cur:
+            old_row = _current_row(cur, table, record_id)
+            cur.execute(queries[f"delete_{table}"], {"id": record_id})
+            cur.execute(
+                queries["insert_audit_change"],
+                {
+                    "table_name": table,
+                    "record_id": record_id,
+                    "action": "delete",
+                    "old_value": json.dumps(old_row, ensure_ascii=False),
+                    "new_value": None,
+                },
+            )
+    finally:
+        conn.close()
