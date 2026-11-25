@@ -98,8 +98,14 @@ def _form_result(status: str, saved: bool) -> tuple:
     return (status, *fields)
 
 
-def submit_form(table: str, category: str, title: str, attributes: str, info: str) -> tuple:
-    """Validate the form, let the AI clean the record up, then insert it."""
+def build_record(
+    table: str, category: str, title: str, attributes: str, info: str
+) -> tuple[InfoRecord | ContactRecord | None, str | None]:
+    """Trim and validate the form fields.
+
+    Returns:
+        The record, or None and the message listing the missing fields.
+    """
     category, title, attributes, info = (
         (value or "").strip() for value in (category, title, attributes, info)
     )
@@ -112,12 +118,18 @@ def submit_form(table: str, category: str, title: str, attributes: str, info: st
 
     missing = [label for label, value in required.items() if not value]
     if missing:
-        return _form_result(f"Missing fields: {', '.join(missing)}", saved=False)
+        return None, f"Missing fields: {', '.join(missing)}"
 
     if table == CONTACT_TABLE:
-        original = ContactRecord(category=category, name=title, attributes=attributes, info=info)
-    else:
-        original = InfoRecord(category=category, title=title, info=info)
+        return ContactRecord(category=category, name=title, attributes=attributes, info=info), None
+    return InfoRecord(category=category, title=title, info=info), None
+
+
+def submit_form(table: str, category: str, title: str, attributes: str, info: str) -> tuple:
+    """Validate the form, let the AI clean the record up, then insert it."""
+    original, error = build_record(table, category, title, attributes, info)
+    if original is None:
+        return _form_result(error, saved=False)
 
     record, kept_reason = write_agent(original)
     try:
