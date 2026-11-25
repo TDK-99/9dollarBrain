@@ -6,9 +6,10 @@ Run: .venv/bin/python main.py  → open the local URL printed in the terminal.
 import gradio as gr
 import psycopg2
 from dotenv import load_dotenv
+from google.genai import errors
 
-from src.ai_agent import router_agent, write_agent
-from src.repository import insert_record
+from src.ai_agent import read_agent, router_agent, write_agent
+from src.repository import fetch_catalog, fetch_records, insert_record
 from src.schemas import CONTACT_CATEGORIES, INFO_CATEGORIES, ContactRecord, InfoRecord
 
 INFO_TABLE = "info"
@@ -29,12 +30,48 @@ def handle_message(message: str, history: list):
     reply = f"**Category:** {intent.category}\n\n{intent.message}"
     if is_write:
         reply += "\n\nFill in the form below."
+    elif intent.category == "info":
+        reply = answer_question(message)
 
     history = history + [
         {"role": "user", "content": message},
         {"role": "assistant", "content": reply},
     ]
     return history, "", gr.update(visible=is_write)
+
+
+def format_records(records: dict[str, list[dict]]) -> str:
+    """Render the stored records as Markdown, exactly as they are in the database."""
+    blocks = [
+        f"**{row['title']}** · `{row['category']}`\n\n{row['info']}" for row in records["info"]
+    ]
+    for row in records["contact"]:
+        details = "\n\n".join(value for value in (row["attributes"], row["info"]) if value)
+        blocks.append(f"**{row['name']}** · `{row['category']}`\n\n{details}".rstrip())
+    return "\n\n---\n\n".join(blocks)
+
+
+def answer_question(question: str) -> str:
+    """Find the stored records that answer the question and return them as Markdown."""
+    try:
+        catalog = fetch_catalog()
+    except psycopg2.Error as exc:
+        return f"**Search failed**: database error ({type(exc).__name__})."
+    if not catalog["info"] and not catalog["contact"]:
+        return "Nothing is stored yet."
+
+    try:
+        selection = read_agent(question, catalog)
+    except (errors.APIError, ValueError) as exc:
+        return f"**Search failed**: AI error ({type(exc).__name__})."
+
+    try:
+        records = fetch_records(selection.info_ids, selection.contact_ids)
+    except psycopg2.Error as exc:
+        return f"**Search failed**: database error ({type(exc).__name__})."
+    if not records["info"] and not records["contact"]:
+        return "No stored record matches your question."
+    return format_records(records)
 
 
 def switch_table(table: str):
