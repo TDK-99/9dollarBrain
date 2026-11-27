@@ -1,4 +1,4 @@
--- Update and delete templates (psycopg2 named parameters, bound by the driver).
+-- Update and delete templates (pymysql named parameters, bound by the driver).
 -- Run each with its audit row in the same transaction.
 
 -- name: update_info
@@ -6,7 +6,7 @@ UPDATE info
 SET category = %(category)s,
     title = %(title)s,
     info = %(info)s,
-    updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+    updated_at = CURRENT_TIMESTAMP
 WHERE id = %(id)s;
 
 -- name: update_contact
@@ -15,7 +15,7 @@ SET category = %(category)s,
     name = %(name)s,
     attributes = %(attributes)s,
     info = %(info)s,
-    updated_at = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+    updated_at = CURRENT_TIMESTAMP
 WHERE id = %(id)s;
 
 -- name: delete_info
