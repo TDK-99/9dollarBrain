@@ -47,10 +47,10 @@ flowchart TD
 | Gemini API | Generates chat responses | Google Gemini |
 | READ / WRITE / EDIT | Data operations triggered by the chat | — |
 | AGENT CHECK | Validates edits before they are applied | LLM agent (TBD) |
-| DB | Main data store | TiDB (primary machine) |
+| DB | Main data store | TiDB Cloud Starter, MySQL-compatible (PROD; DEV for development) |
 | AUDIT LOG | Records every change to the DB | TBD |
 | CRM / INFO | Data domains (see §5) | TiDB tables |
-| Backup machine | Holds backups pushed by a script | Second TiDB machine |
+| Backup machine | Holds backups pushed by a script | Third TiDB instance (BACK), MySQL-compatible |
 | Offline copy | Read-only copy on the phone | SQLite |
 | CI | Guards changes to all backend/infrastructure code | GitHub (Actions) |
 
@@ -98,11 +98,12 @@ Purpose: manage interactions (PRs) and keep a change from breaking the whole sys
   - **Transfer to phone:** manual copy, cloud sync, or something else? Which app runs the SQL queries on the phone?
   - **Offline scope:** all tables, or only INFO/CRM (excluding IAM and the audit log)?
 - **AGENT CHECK:** what exactly does it check (consistency, duplicates, permissions)? Does it check only EDIT, or WRITE too?
-- **AUDIT LOG:** a table in the same TiDB, or separate storage?
+- **AUDIT LOG (decided):** `audit_log` table in the same database; one row per write, edit and delete, with old and new values.
 - **CRM vs INFO:** final schema; is CRM a separate domain or an INFO category?
 - **Hosting (decided):** Hugging Face Spaces running the Gradio app, access protected with Hugging Face login. Still open: Space visibility (private, or public with login) and how secrets are passed (Space secrets).
 - **Environment selection:** `DB_ENV` is hardcoded to `DEV` in `src/repository.py`. Read it from configuration (e.g. `APP_ENV`) so the same code runs on DEV and PROD. Needed before going online.
 - **Migrations:** `schema.sql` and `migrations/001_*.sql` are applied by hand. Decide whether to add a script that applies numbered migrations in order and records which ones already ran on each environment.
 - **Backup:** frequency, retention, restore procedure.
 - **CI:** which checks are required (tests, lint, migrations)? Tests are planned after the first production release.
-- **Document alignment:** the sections above still need updating for TiDB Cloud Starter in PostgreSQL-compatible mode (preview; §9 "TiDB → SQLite" still says MySQL) and for Gradio as the chat interface.
+- **Database (decided):** TiDB Cloud Starter in MySQL-compatible mode (generally available), one instance each for PROD, DEV and BACK. The PostgreSQL-compatible mode was dropped because it is a preview not recommended for production. TiDB ignores CHECK constraints, so allowed values are enforced in code.
+- **Document alignment:** sections 2-4 still describe WEB/EXT HOST generically; update them for Gradio on Hugging Face Spaces.
