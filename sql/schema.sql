@@ -4,7 +4,7 @@
 -- tidb_enable_check_constraint is ON, so the code restricts these values.
 
 -- INFO domain -> category : title : info
-CREATE TABLE info (
+CREATE TABLE IF NOT EXISTS info (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     category    VARCHAR(50) NOT NULL,
     title       VARCHAR(255) NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE info (
 );
 
 -- CRM domain -> category : attributes : info
-CREATE TABLE contact (
+CREATE TABLE IF NOT EXISTS contact (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     category    VARCHAR(50) NOT NULL,
     name        VARCHAR(255) NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE contact (
 );
 
 -- One row per write/edit/delete
-CREATE TABLE audit_log (
+CREATE TABLE IF NOT EXISTS audit_log (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     table_name  VARCHAR(20) NOT NULL CHECK (table_name IN ('info', 'contact')),
     record_id   BIGINT NOT NULL,
