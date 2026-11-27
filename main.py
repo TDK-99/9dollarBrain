@@ -4,12 +4,13 @@ Run: .venv/bin/python main.py  → open the local URL printed in the terminal.
 """
 
 import gradio as gr
-import psycopg2
+import pymysql
 from dotenv import load_dotenv
 from google.genai import errors
 
 from src.ai_agent import read_agent, router_agent, write_agent
 from src.repository import (
+    DuplicateRecordError,
     delete_record,
     fetch_catalog,
     fetch_records,
@@ -78,7 +79,7 @@ def search_records(question: str) -> tuple[dict[str, list[dict]] | None, str | N
     """
     try:
         catalog = fetch_catalog()
-    except psycopg2.Error as exc:
+    except pymysql.MySQLError as exc:
         return None, f"**Search failed**: database error ({type(exc).__name__})."
     if not catalog["info"] and not catalog["contact"]:
         return None, "Nothing is stored yet."
@@ -90,7 +91,7 @@ def search_records(question: str) -> tuple[dict[str, list[dict]] | None, str | N
 
     try:
         records = fetch_records(selection.info_ids, selection.contact_ids)
-    except psycopg2.Error as exc:
+    except pymysql.MySQLError as exc:
         return None, f"**Search failed**: database error ({type(exc).__name__})."
     if not records["info"] and not records["contact"]:
         return None, "No stored record matches your question."
@@ -165,12 +166,12 @@ def submit_form(table: str, category: str, title: str, attributes: str, info: st
     record, kept_reason = write_agent(original)
     try:
         record_id = insert_record(record, original)
-    except psycopg2.errors.UniqueViolation:
+    except DuplicateRecordError:
         return _form_result(
             "**Not saved**: a record with this category and title/name already exists.",
             saved=False,
         )
-    except psycopg2.Error as exc:
+    except pymysql.MySQLError as exc:
         # The message may contain the host: show only the error type.
         return _form_result(f"**Not saved**: database error ({type(exc).__name__}).", saved=False)
 
@@ -247,13 +248,13 @@ def update_form(
     record, kept_reason = write_agent(original)
     try:
         update_record(item["row"]["id"], record, original)
-    except psycopg2.errors.UniqueViolation:
+    except DuplicateRecordError:
         return _edit_error(
             history, "**Not updated**: a record with this category and title/name already exists."
         )
     except LookupError:
         return _edit_error(history, "**Not updated**: the record no longer exists.")
-    except psycopg2.Error as exc:
+    except pymysql.MySQLError as exc:
         return _edit_error(history, f"**Not updated**: database error ({type(exc).__name__}).")
 
     saved = "\n".join(f"- {field}: {value}" for field, value in record.model_dump().items())
@@ -281,7 +282,7 @@ def confirm_delete(key: str | None, candidates: dict, history: list) -> tuple:
         delete_record(item["table"], item["row"]["id"])
     except LookupError:
         return _edit_error(history, "**Not deleted**: the record no longer exists.")
-    except psycopg2.Error as exc:
+    except pymysql.MySQLError as exc:
         return _edit_error(history, f"**Not deleted**: database error ({type(exc).__name__}).")
     return _edit_done(history, f"**Deleted** `{item['label']}`.")
 
