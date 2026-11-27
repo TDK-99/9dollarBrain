@@ -93,13 +93,16 @@ GitHub-based CI covering **all backend and infrastructure code**: auth, chat, da
 Purpose: manage interactions (PRs) and keep a change from breaking the whole system.
 
 ## 9. Open questions
-- **TiDB → SQLite:** TiDB is MySQL-compatible, so the dump has to be converted to SQLite. Which tool or script does that, and how often does it run?
-- **Transfer to phone:** manual copy, cloud sync, or something else? Which app runs the SQL queries on the phone?
-- **Offline scope:** all tables, or only INFO/CRM (excluding IAM and the audit log)?
+- **Offline (planned for v2):**
+  - **TiDB → SQLite:** TiDB is MySQL-compatible, so the dump has to be converted to SQLite. Which tool or script does that, and how often does it run?
+  - **Transfer to phone:** manual copy, cloud sync, or something else? Which app runs the SQL queries on the phone?
+  - **Offline scope:** all tables, or only INFO/CRM (excluding IAM and the audit log)?
 - **AGENT CHECK:** what exactly does it check (consistency, duplicates, permissions)? Does it check only EDIT, or WRITE too?
 - **AUDIT LOG:** a table in the same TiDB, or separate storage?
 - **CRM vs INFO:** final schema; is CRM a separate domain or an INFO category?
-- **Hosting / frontend stack:** which EXT HOST and which framework for web and mobile?
+- **Hosting (decided):** Hugging Face Spaces running the Gradio app, access protected with Hugging Face login. Still open: Space visibility (private, or public with login) and how secrets are passed (Space secrets).
+- **Environment selection:** `DB_ENV` is hardcoded to `DEV` in `src/repository.py`. Read it from configuration (e.g. `APP_ENV`) so the same code runs on DEV and PROD. Needed before going online.
+- **Migrations:** `schema.sql` and `migrations/001_*.sql` are applied by hand. Decide whether to add a script that applies numbered migrations in order and records which ones already ran on each environment.
 - **Backup:** frequency, retention, restore procedure.
-- **CI:** which checks are required (tests, lint, migrations)?
+- **CI:** which checks are required (tests, lint, migrations)? Tests are planned after the first production release.
 - **Document alignment:** the sections above still need updating for TiDB Cloud Starter in PostgreSQL-compatible mode (preview; §9 "TiDB → SQLite" still says MySQL) and for Gradio as the chat interface.
