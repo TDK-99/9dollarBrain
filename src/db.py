@@ -2,13 +2,11 @@
 
 import os
 
+import certifi
 import pymysql
 
 ENVIRONMENTS = ("PROD", "DEV", "BACK")
 DB_PORT = 4000
-# Default CA bundle path on Fedora/macOS. On Ubuntu (e.g. GitHub runners)
-# set DB_SSL_ROOT_CERT=/etc/ssl/certs/ca-certificates.crt.
-DEFAULT_SSL_ROOT_CERT = "/etc/ssl/cert.pem"
 
 
 def _require_env(key: str) -> str:
@@ -44,7 +42,8 @@ def get_connection(env: str, dbname: str | None):
         user=_require_env(f"DB_{env}_USER"),
         password=_require_env(f"DB_{env}_PASS"),
         database=dbname,
-        ssl={"ca": os.getenv("DB_SSL_ROOT_CERT", DEFAULT_SSL_ROOT_CERT)},
+        # certifi ships its own CA bundle: same TLS check on every OS (Fedora, Debian, CI).
+        ssl={"ca": certifi.where()},
         ssl_verify_cert=True,
         ssl_verify_identity=True,
         init_command="SET time_zone = '+00:00'",
