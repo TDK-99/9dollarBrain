@@ -45,8 +45,9 @@ If you can't tell which side something is on, ask before writing.
 ## Git
 - Pre-production phase (current): work directly on `main`. The `claude`/`dev` branch and PR rules below apply only after this phase.
 - After pre-production: work on the single persistent branch `claude` (from `dev`). Only `main`, `dev` and `claude` should exist.
-- One commit per logical change: commit locally as soon as a change is done and its tests pass. Don't batch unrelated changes into one commit.
-- Never push or open a PR unless I explicitly ask for it in that message. "Commit" means commit only.
+- Never commit on your own: leave changes uncommitted so I can review the diff, and commit only when I say "commit" in that message.
+- One commit per logical change, also when I ask to commit several changes at once. Don't batch unrelated changes into one commit.
+- Never push or open a PR: I push myself. Push only if I explicitly ask for it in that message. "Commit" means commit only.
 - When I ask for a push/PR, do it only for meaningful work, not one PR per commit.
 - PRs always target `dev`, never `main`/`master`, unless I say otherwise. Rebase `claude` onto `dev` before opening or updating a PR.
 - Commit messages in English, Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:`, `test:` + short description).
