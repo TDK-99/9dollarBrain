@@ -12,6 +12,7 @@ from src.ai_agent import read_agent, router_agent, write_agent
 from src.repository import (
     DuplicateRecordError,
     delete_record,
+    get_app_env,
     fetch_catalog,
     fetch_records,
     insert_record,
@@ -364,4 +365,6 @@ with gr.Blocks(title="second_brain") as app:
 
 if __name__ == "__main__":
     load_dotenv()
+    # Fail at startup, not at the first message, if APP_ENV is missing or wrong.
+    print(f"Using database environment: {get_app_env()}")
     app.launch()

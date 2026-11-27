@@ -1,21 +1,36 @@
 """Database reads and writes, built on the fixed SQL templates in sql/."""
 
 import json
+import os
 from contextlib import contextmanager
 from pathlib import Path
 
 import pymysql
 
-from src.db import get_connection
+from src.db import ENVIRONMENTS, get_connection
 from src.schemas import ContactRecord, InfoRecord
 
-DB_ENV = "DEV"
+APP_ENV_KEY = "APP_ENV"
 DB_NAME = "second_brain"
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 INSERT_FILE = SQL_DIR / "insert_data.sql"
 SELECT_FILE = SQL_DIR / "select_data.sql"
 UPDATE_FILE = SQL_DIR / "update_data.sql"
 MYSQL_DUPLICATE_ENTRY = 1062
+
+
+def get_app_env() -> str:
+    """Return the environment the app works on, read from APP_ENV (PROD, DEV or BACK).
+
+    There is no default on purpose: a missing value must stop the app instead of
+    silently writing to the wrong database.
+    """
+    env = (os.getenv(APP_ENV_KEY) or "").strip().upper()
+    if not env:
+        raise RuntimeError(f"Missing environment variable: {APP_ENV_KEY}")
+    if env not in ENVIRONMENTS:
+        raise RuntimeError(f"{APP_ENV_KEY} must be one of {', '.join(ENVIRONMENTS)}")
+    return env
 
 
 class DuplicateRecordError(Exception):
@@ -29,7 +44,7 @@ def _transaction():
     pymysql's own `with connection:` closes without committing, so the
     transaction is handled explicitly here.
     """
-    conn = get_connection(DB_ENV, DB_NAME)
+    conn = get_connection(get_app_env(), DB_NAME)
     try:
         with conn.cursor() as cur:
             yield cur
