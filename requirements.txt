@@ -1,4 +1,4 @@
-psycopg2-binary
+pymysql
 python-dotenv
 pydantic
 google-genai
