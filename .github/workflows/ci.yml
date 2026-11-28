@@ -22,12 +22,6 @@ jobs:
           pip install pytest
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-      # pytest exits with code 5 when no tests are collected.
-      # Treat that as success until the first tests exist; remove this guard afterwards.
+      # No collected tests (exit code 5) now fails the run too.
       - name: Run tests
-        run: |
-          set +e
-          pytest
-          code=$?
-          if [ "$code" -eq 5 ]; then echo "No tests collected yet."; exit 0; fi
-          exit "$code"
+        run: pytest
