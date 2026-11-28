@@ -1,5 +1,8 @@
 # Copy to .env and fill in the values. Never commit .env.
 
+# ---------------------------------------------------------------------------
+# App (required)
+# ---------------------------------------------------------------------------
 # Database environment used by the app: PROD, DEV or BACK
 APP_ENV=DEV
 
@@ -12,14 +15,36 @@ DB_DEV_HOST=
 DB_DEV_USER=
 DB_DEV_PASS=
 
+# Gemini API key
+LLM_GEMINI=
+
+# ---------------------------------------------------------------------------
+# Hugging Face deploy (used by the GitHub Action, not by the app)
+# ---------------------------------------------------------------------------
+HF_TOKEN=
+HF_SPACE=
+
+# ---------------------------------------------------------------------------
+# Backup (optional): mirror PROD onto BACK every night
+# true to switch it on, then fill in the fields below
+# ---------------------------------------------------------------------------
+ENABLE_BACKUP=false
 DB_BACK_HOST=
 DB_BACK_USER=
 DB_BACK_PASS=
 
-# HG 
-
-HF_TOKEN=
-HF_SPACE=
-
-# Gemini API key
-LLM_GEMINI=
+# ---------------------------------------------------------------------------
+# Offline export (optional): SQLite copy of info and contacts by e-mail
+# true to switch it on, then fill in the fields below (any SMTP provider)
+# Gmail: SMTP_HOST=smtp.gmail.com SMTP_PORT=465, SMTP_PASSWORD = an app password
+# Outlook/Office365: SMTP_HOST=smtp.office365.com SMTP_PORT=587 (STARTTLS)
+# ---------------------------------------------------------------------------
+ENABLE_OFFLINE_EXPORT=false
+# How often the nightly GitHub Action sends it: day, 3day or weekly (Sunday)
+OFFLINE_EXPORT_FREQUENCY=weekly
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASSWORD=
+# Recipient, defaults to SMTP_USER
+SMTP_TO=

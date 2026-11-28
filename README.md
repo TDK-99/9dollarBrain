@@ -29,10 +29,24 @@ copies the code to the Hugging Face Space. The Space needs these secrets:
 `APP_ENV=PROD`, `DB_PROD_HOST`, `DB_PROD_USER`, `DB_PROD_PASS`, `LLM_GEMINI`.
 
 ## Backup (optional)
-`.github/workflows/backup.yml` runs every night at 02:00 UTC and mirrors the
-PROD database onto a second database (BACK): same rows, same ids, in one
-transaction. To enable it, add these secrets to the `production` environment on
-GitHub: `DB_PROD_HOST`, `DB_PROD_USER`, `DB_PROD_PASS`, `DB_BACK_HOST`,
-`DB_BACK_USER`, `DB_BACK_PASS`. Without the `DB_BACK_*` secrets the run prints
-"Backup disabled" and succeeds. Run it locally with
+Switch it on with `ENABLE_BACKUP=true`. `.github/workflows/backup.yml` then runs
+every night at 02:00 UTC and mirrors the PROD database onto a second database
+(BACK): same rows, same ids, in one transaction. On GitHub, in the `production`
+environment, add `ENABLE_BACKUP=true` (variable or secret) and the secrets
+`DB_PROD_HOST`, `DB_PROD_USER`, `DB_PROD_PASS`, `DB_BACK_HOST`, `DB_BACK_USER`,
+`DB_BACK_PASS`. When it is off the run prints "Backup disabled" and succeeds;
+problems show up as warnings and never fail the run. Run it locally with
 `.venv/bin/python scripts/backup.py`.
+
+## Offline export (optional)
+Switch it on with `ENABLE_OFFLINE_EXPORT=true` and fill in the `SMTP_*` fields
+(see `example_env`). `.venv/bin/python scripts/export_sqlite.py` builds a SQLite
+copy of `info` and `contact` in memory and e-mails it as an attachment; open it
+on the phone with any SQLite app. When it is off, or SMTP is incomplete, the
+script says so and exits without error.
+
+`.github/workflows/offline_export.yml` sends it automatically: the job wakes up
+every night at 03:00 UTC and sends when `OFFLINE_EXPORT_FREQUENCY` says so
+(`day`, `3day` or `weekly` on Sunday); "Run workflow" sends right away. In the
+`production` environment on GitHub add `ENABLE_OFFLINE_EXPORT=true`,
+`OFFLINE_EXPORT_FREQUENCY`, `APP_ENV`, `DB_PROD_*` and the `SMTP_*` secrets.

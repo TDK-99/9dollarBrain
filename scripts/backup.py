@@ -1,8 +1,9 @@
 """Optional backup: mirror the PROD database onto the BACK database.
 
 BACK becomes an exact copy of PROD (same rows, same ids) in one transaction.
-The backup is optional: if the DB_BACK_* variables are not set, the script says
-so and exits without error, so projects without a backup instance keep working.
+The backup is optional: it runs only when ENABLE_BACKUP=true. When it is off the
+script says so and exits without error, so projects without a backup instance
+keep working.
 It never fails the run: problems are reported as warnings (a yellow annotation on
 GitHub Actions, which sends no failure e-mail), so check the run page now and then.
 
@@ -22,17 +23,13 @@ from dotenv import load_dotenv  # noqa: E402
 from scripts.setup_databases import SCHEMA_FILE, schema_statements, setup  # noqa: E402
 from src.db import get_connection  # noqa: E402
 from src.repository import DB_NAME  # noqa: E402
+from src.settings import env_flag, warn  # noqa: E402
 
 SOURCE_ENV, TARGET_ENV = "PROD", "BACK"
+ENABLE_FLAG = "ENABLE_BACKUP"
 # Parents first when inserting, children first when deleting.
 TABLES = ("info", "contact", "audit_log")
 CREDENTIAL_KEYS = ("HOST", "USER", "PASS")
-
-
-def warn(message: str) -> None:
-    """Report a problem without failing: a GitHub Actions warning or a plain line."""
-    prefix = "::warning title=Backup::" if os.getenv("GITHUB_ACTIONS") else "WARNING: "
-    print(prefix + message)
 
 
 def missing_keys(env: str) -> list[str]:
@@ -96,13 +93,12 @@ def count_rows(env: str) -> dict[str, int]:
 def main() -> None:
     load_dotenv(ROOT / ".env")
 
-    missing_target = missing_keys(TARGET_ENV)
-    if missing_target:
-        print(f"Backup disabled: {', '.join(missing_target)} not set.")
+    if not env_flag(ENABLE_FLAG):
+        print(f"Backup disabled ({ENABLE_FLAG} is off)")
         return
-    missing_source = missing_keys(SOURCE_ENV)
-    if missing_source:
-        warn(f"Backup skipped, source is missing: {', '.join(missing_source)}")
+    missing = missing_keys(SOURCE_ENV) + missing_keys(TARGET_ENV)
+    if missing:
+        warn(f"Backup skipped, missing: {', '.join(missing)}")
         return
 
     try:

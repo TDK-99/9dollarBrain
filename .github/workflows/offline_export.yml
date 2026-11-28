@@ -1,0 +1,70 @@
+name: Offline export
+
+# Optional SQLite copy of info and contacts sent by e-mail.
+# - The script runs only when ENABLE_OFFLINE_EXPORT=true; otherwise it prints
+#   "Offline export disabled" and the run still succeeds.
+# - The cron fires every night; OFFLINE_EXPORT_FREQUENCY (day, 3day, weekly)
+#   decides whether tonight is a sending night. "Run workflow" always sends.
+# Variables/secrets come from the production environment. Scheduled runs use
+# the default branch (main). Times are UTC.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  offline-export:
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check frequency
+        id: due
+        env:
+          FREQUENCY: ${{ vars.OFFLINE_EXPORT_FREQUENCY || secrets.OFFLINE_EXPORT_FREQUENCY }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then
+            echo "Manual run: sending now."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          days_since_epoch=$(( $(date -u +%s) / 86400 ))
+          case "$FREQUENCY" in
+            day)    run=true ;;
+            3day)   if [ $(( days_since_epoch % 3 )) -eq 0 ]; then run=true; else run=false; fi ;;
+            weekly) if [ "$(date -u +%u)" -eq 7 ]; then run=true; else run=false; fi ;;
+            *)
+              echo "::warning title=second_brain::OFFLINE_EXPORT_FREQUENCY must be day, 3day or weekly; skipping."
+              run=false ;;
+          esac
+          echo "Frequency '$FREQUENCY': run=$run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.due.outputs.run == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.due.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        if: steps.due.outputs.run == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Export and e-mail
+        if: steps.due.outputs.run == 'true'
+        env:
+          ENABLE_OFFLINE_EXPORT: ${{ vars.ENABLE_OFFLINE_EXPORT || secrets.ENABLE_OFFLINE_EXPORT }}
+          APP_ENV: ${{ vars.APP_ENV || secrets.APP_ENV }}
+          DB_PROD_HOST: ${{ secrets.DB_PROD_HOST }}
+          DB_PROD_USER: ${{ secrets.DB_PROD_USER }}
+          DB_PROD_PASS: ${{ secrets.DB_PROD_PASS }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_TO: ${{ vars.SMTP_TO || secrets.SMTP_TO }}
+        run: python scripts/export_sqlite.py

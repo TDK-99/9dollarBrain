@@ -227,3 +227,7 @@ whiteboard-*.jpeg
 
 # Local scratch notebook
 develop.ipynb
+# Plans from the plan-html skill: personal, kept local only
+cycles/
+# (kept so the skill does not add it again)
+cycles/*/.work/
