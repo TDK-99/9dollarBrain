@@ -23,3 +23,13 @@ HF_SPACE=
 
 # Gemini API key
 LLM_GEMINI=
+
+# SMTP for the offline export e-mail (any provider).
+# Gmail: SMTP_HOST=smtp.gmail.com SMTP_PORT=465, SMTP_PASSWORD = an app password.
+# Outlook/Office365: SMTP_HOST=smtp.office365.com SMTP_PORT=587 (STARTTLS).
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASSWORD=
+# Recipient, defaults to SMTP_USER
+SMTP_TO=
