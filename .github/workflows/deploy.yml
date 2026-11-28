@@ -24,10 +24,14 @@ jobs:
       - name: Push to the Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE: ${{ vars.HF_SPACE }}
+          # HF_SPACE may be stored as a secret or as a variable.
+          HF_SPACE: ${{ secrets.HF_SPACE || vars.HF_SPACE }}
         run: |
+          # Accept the full Space URL too: keep only "user/space".
+          HF_SPACE="${HF_SPACE#https://huggingface.co/spaces/}"
+          HF_SPACE="${HF_SPACE%/}"
           if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE" ]; then
-            echo "Set the HF_TOKEN secret and the HF_SPACE variable (e.g. user/second_brain)."
+            echo "Set HF_TOKEN and HF_SPACE (e.g. user/second_brain) in the production environment."
             exit 1
           fi
           git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" HEAD:main
