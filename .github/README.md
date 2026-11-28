@@ -1,10 +1,10 @@
 # 🧠 9dollarBrain — AI-Powered Personal Knowledge Base
 
-📖 [Contributing](CONTRIBUTING.md) · ❓ [Get Help](SUPPORT.md)
+📖 [Contributing](CONTRIBUTING.md) · ❓ [Get Help](SUPPORT.md) · 🔒 [Privacy](#-privacy)
 
 Stop losing what you learn. Save notes and contacts by chatting, find them again by asking in plain words, and keep a copy you can read on your phone even without internet 📱 — your knowledge, searchable in seconds 🚀
 
-> 💡 **Why "9dollarBrain"?** The name comes from the monthly cost of a Hugging Face **PRO** plan (**$9/month** at the time of writing), which is needed to run the app on a Space. The price is set by Hugging Face and may change. The repository is still called `second_brain`.
+> 💡 **Why "9dollarBrain"?** The name comes from the monthly cost of a Hugging Face **PRO** plan (**$9/month** at the time of writing), which is needed to run the app on a Space. The price is set by Hugging Face and may change.
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Google GenAI](https://img.shields.io/badge/Google_GenAI-Gemini-4285F4?logo=google&logoColor=white)
@@ -23,6 +23,7 @@ https://github.com/user-attachments/assets/a0619478-1df2-4ddd-a853-6fa08e3c66da
 ## 📑 Table of Contents
 
 - [The Problem](#-the-problem)
+- [Privacy](#-privacy)
 - [How It Works](#️-how-it-works)
 - [Tech Stack](#-tech-stack)
 - [Architecture](#️-architecture)
@@ -41,6 +42,27 @@ https://github.com/user-attachments/assets/a0619478-1df2-4ddd-a853-6fa08e3c66da
 What you learn ends up scattered: a command in a chat, a recipe in a screenshot, a contact in your head. When you need it again, you can't find it, or you're offline.
 
 **9dollarBrain keeps it in one place:** you write in a chat, an AI decides whether you want to save, find or change something, and your notes and contacts land in a real database you own — with a nightly backup and an offline copy in your inbox.
+
+---
+
+## 🔒 Privacy
+
+Your records are stored in your own TiDB database. Gemini receives:
+
+- every chat message you send (to route it to search, save or edit);
+- on every search, a catalog of **all** your records: category, title or name,
+  and the first 300 characters of their content (for contacts this includes
+  the attributes field, e.g. phone numbers and e-mails);
+- the full record you are saving or editing (to fix typos).
+
+Deletions, the audit log, backups and the offline copy never go through Gemini.
+
+Gemini's data terms depend on your tier and region. On the free tier, Google
+may use prompts and responses to improve its products, and human reviewers
+may read them. If your records are sensitive, enable Cloud Billing on your
+Google project so your usage is treated as a paid service, or swap in
+another model in `src/llm.py` / `src/ai_agent.py`. Check the current
+[Gemini API terms](https://ai.google.dev/gemini-api/terms) first.
 
 ---
 
