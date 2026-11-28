@@ -108,25 +108,21 @@ Every chat message follows the same path:
 
 ```mermaid
 flowchart TD
-    USER["You<br/>(browser or phone)"] --> APP["Gradio app<br/>(main.py)"]
-    APP -- message --> ROUTER["router_agent<br/>info / write / edit"]
-    APP -- info / edit --> READ["read_agent<br/>ids from the catalog"]
-    APP -- save / update --> WRITE["write_agent<br/>clean-up + guardrails"]
-    ROUTER --> GEMINI["Gemini API"]
-    READ --> GEMINI
-    WRITE --> GEMINI
-    APP --> REPO["repository.py<br/>fixed SQL templates"]
-    REPO --> PROD[("TiDB PROD<br/>info · contact · audit_log")]
+    B["🌐 Browser<br/>(desktop or phone)"] --> G["Gradio app"]
+    G --> I["🔎 Info<br/>search"]
+    G --> W["✍️ Write<br/>save"]
+    G --> E["✏️ Edit<br/>update / delete"]
+    I --> AI["Gemini"]
+    W --> AI
+    E --> AI
+    AI --> DB[("TiDB database")]
 
-    subgraph GHA["GitHub Actions (optional)"]
-        BACKUP["Backup<br/>nightly + manual"]
-        RESTORE["Restore<br/>manual"]
-        OFFLINE["Offline export<br/>nightly, by frequency"]
+    subgraph EXTRA["Optional add-ons"]
+        BK["💾 Nightly backup<br/>+ restore"]
+        OF["📱 Offline copy<br/>SQLite by e-mail"]
     end
-    BACKUP -- PROD → BACK --> BACK[("TiDB BACK")]
-    RESTORE -- BACK → PROD --> PROD
-    OFFLINE -- reads --> PROD
-    OFFLINE -- SQLite attachment --> MAIL["Your inbox"]
+    DB -.-> BK
+    DB -.-> OF
 ```
 
 Three TiDB instances: **PROD** (the app), **DEV** (local development) and **BACK** (backup). `APP_ENV` picks which one the app uses. Details in [docs/architecture.md](/docs/architecture.md).
