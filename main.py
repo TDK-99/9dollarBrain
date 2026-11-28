@@ -23,26 +23,42 @@ from src.schemas import CONTACT_CATEGORIES, INFO_CATEGORIES, ContactRecord, Info
 INFO_TABLE = "info"
 CONTACT_TABLE = "contact"
 
+# Tab ids: the chat switches to the right tab on its own.
+CHAT_TAB, NEW_TAB, EDIT_TAB = "chat", "new", "edit"
+
+THEME = gr.themes.Soft(primary_hue="emerald", secondary_hue="teal", neutral_hue="slate")
+# Always dark, whatever the phone or browser setting.
+FORCE_DARK_JS = "() => { document.body.classList.add('dark'); }"
+# Bigger touch targets and a chat that fits a phone screen.
+CSS = """
+button { min-height: 44px; }
+.gradio-container { max-width: 900px !important; margin: 0 auto; }
+#chatbot { height: 60vh !important; }
+"""
+
 
 def handle_message(message: str, history: list):
-    """Route the message: answer info questions, open the write or the edit form.
+    """Route the message: answer info questions, open the New or the Edit tab.
 
-    Returns the updated history, the cleared textbox, the visibility of the
-    write and edit forms, the edit candidates and the record selector update.
+    Returns the updated history, the cleared textbox, the selected tab, the edit
+    form and hint visibility, the edit candidates and the record selector update.
     """
     if not message.strip():
-        return history, "", gr.update(), gr.update(), gr.update(), gr.update()
+        return (history, "") + tuple(gr.update() for _ in range(5))
 
     intent = router_agent(message)
     print(f"[router] category={intent.category}")
     candidates = {}
+    tab = CHAT_TAB
     if intent.category == "write":
-        reply = f"**Category:** write\n\n{intent.message}\n\nFill in the form below."
+        reply = f"{intent.message}\n\nOpened the **New** tab: fill in the form."
+        tab = NEW_TAB
     elif intent.category == "edit":
         records, reply = search_records(message)
         if records is not None:
             candidates = edit_candidates(records)
-            reply = f"Found {len(candidates)} record(s): pick one in the edit form below."
+            reply = f"Found {len(candidates)} record(s): pick one in the **Edit** tab."
+            tab = EDIT_TAB
     else:
         reply = answer_question(message)
 
@@ -54,11 +70,17 @@ def handle_message(message: str, history: list):
     return (
         history,
         "",
-        gr.update(visible=intent.category == "write"),
+        gr.update(selected=tab),
         gr.update(visible=bool(candidates)),
+        gr.update(visible=not candidates),
         candidates,
         gr.update(choices=choices, value=choices[0][1] if choices else None),
     )
+
+
+def open_new_form(table: str) -> tuple:
+    """Quick buttons: jump to the New tab with the table already chosen."""
+    return gr.update(selected=NEW_TAB), gr.update(value=table)
 
 
 def format_records(records: dict[str, list[dict]]) -> str:
@@ -218,14 +240,21 @@ def load_edit_record(key: str | None, candidates: dict) -> tuple:
 
 
 def _edit_done(history: list, message: str) -> tuple:
-    """Report the result in the chat and close the edit form."""
+    """Report the result in the chat, close the edit form and go back to the chat."""
     history = history + [{"role": "assistant", "content": message}]
-    return history, gr.update(visible=False), "", gr.update(visible=False)
+    return (
+        history,
+        gr.update(visible=False),
+        gr.update(visible=True),
+        "",
+        gr.update(visible=False),
+        gr.update(selected=CHAT_TAB),
+    )
 
 
 def _edit_error(history: list, message: str) -> tuple:
     """Keep the form open with the fields as typed and show the error."""
-    return history, gr.update(), message, gr.update(visible=False)
+    return history, gr.update(), gr.update(), message, gr.update(visible=False), gr.update()
 
 
 def update_form(
@@ -289,45 +318,75 @@ def confirm_delete(key: str | None, candidates: dict, history: list) -> tuple:
 
 
 with gr.Blocks(title="second_brain") as app:
-    gr.Markdown("# second_brain")
-    chatbot = gr.Chatbot()
-    message_box = gr.Textbox(show_label=False, placeholder="Write a message...")
-
-    with gr.Group(visible=False) as write_form:
-        table_choice = gr.Radio([INFO_TABLE, CONTACT_TABLE], value=INFO_TABLE, label="Table")
-        category_box = gr.Dropdown(INFO_CATEGORIES, value=None, label="Category")
-        title_box = gr.Textbox(label="Title")
-        attributes_box = gr.Textbox(label="Attributes", visible=False)
-        info_box = gr.Textbox(label="Info", lines=4)
-        save_button = gr.Button("Save", variant="primary")
-        form_status = gr.Markdown()
-
+    gr.Markdown("## 🧠 second_brain")
     candidates_state = gr.State({})
-    with gr.Group(visible=False) as edit_form:
-        edit_record_choice = gr.Dropdown(choices=[], value=None, label="Record")
-        edit_table = gr.Textbox(label="Table", interactive=False)
-        edit_category = gr.Dropdown(INFO_CATEGORIES, value=None, label="Category")
-        edit_title = gr.Textbox(label="Title")
-        edit_attributes = gr.Textbox(label="Attributes", visible=False)
-        edit_info = gr.Textbox(label="Info", lines=4)
-        with gr.Row():
-            update_button = gr.Button("Update", variant="primary")
-            delete_button = gr.Button("Delete", variant="stop")
-            confirm_delete_button = gr.Button("Confirm delete", variant="stop", visible=False)
-        edit_status = gr.Markdown()
+
+    with gr.Tabs(selected=CHAT_TAB) as tabs:
+        with gr.Tab("Chat", id=CHAT_TAB):
+            chatbot = gr.Chatbot(elem_id="chatbot", show_label=False)
+            with gr.Row(equal_height=True):
+                message_box = gr.Textbox(
+                    show_label=False,
+                    placeholder="Ask, save or edit...",
+                    container=False,
+                    scale=4,
+                )
+                send_button = gr.Button("Send", variant="primary", scale=1, min_width=80)
+            with gr.Row():
+                new_note_button = gr.Button("➕ New note", variant="secondary")
+                new_contact_button = gr.Button("👤 New contact", variant="secondary")
+
+        with gr.Tab("New", id=NEW_TAB):
+            table_choice = gr.Radio([INFO_TABLE, CONTACT_TABLE], value=INFO_TABLE, label="Table")
+            category_box = gr.Dropdown(INFO_CATEGORIES, value=None, label="Category")
+            title_box = gr.Textbox(label="Title")
+            attributes_box = gr.Textbox(label="Attributes", visible=False)
+            info_box = gr.Textbox(label="Info", lines=4)
+            save_button = gr.Button("Save", variant="primary")
+            form_status = gr.Markdown()
+
+        with gr.Tab("Edit", id=EDIT_TAB):
+            edit_hint = gr.Markdown(
+                "Ask in the chat what to change, e.g. *change Giulia's phone* "
+                "or *delete the note about Docker*."
+            )
+            with gr.Group(visible=False) as edit_form:
+                edit_record_choice = gr.Dropdown(choices=[], value=None, label="Record")
+                edit_table = gr.Textbox(label="Table", interactive=False)
+                edit_category = gr.Dropdown(INFO_CATEGORIES, value=None, label="Category")
+                edit_title = gr.Textbox(label="Title")
+                edit_attributes = gr.Textbox(label="Attributes", visible=False)
+                edit_info = gr.Textbox(label="Info", lines=4)
+                with gr.Row():
+                    update_button = gr.Button("Update", variant="primary")
+                    delete_button = gr.Button("Delete", variant="stop")
+                confirm_delete_button = gr.Button(
+                    "Confirm delete", variant="stop", visible=False
+                )
+                edit_status = gr.Markdown()
 
     edit_fields = [edit_table, edit_category, edit_title, edit_attributes, edit_info]
+    edit_result = [chatbot, edit_form, edit_hint, edit_status, confirm_delete_button, tabs]
 
-    message_box.submit(
-        handle_message,
-        inputs=[message_box, chatbot],
-        outputs=[
-            chatbot, message_box, write_form, edit_form, candidates_state, edit_record_choice
-        ],
-    ).then(
-        load_edit_record,
-        inputs=[edit_record_choice, candidates_state],
-        outputs=[*edit_fields, confirm_delete_button, edit_status],
+    # Enter in the textbox and the Send button do the same thing.
+    for trigger in (message_box.submit, send_button.click):
+        trigger(
+            handle_message,
+            inputs=[message_box, chatbot],
+            outputs=[
+                chatbot, message_box, tabs, edit_form, edit_hint,
+                candidates_state, edit_record_choice,
+            ],
+        ).then(
+            load_edit_record,
+            inputs=[edit_record_choice, candidates_state],
+            outputs=[*edit_fields, confirm_delete_button, edit_status],
+        )
+    new_note_button.click(
+        lambda: open_new_form(INFO_TABLE), outputs=[tabs, table_choice]
+    )
+    new_contact_button.click(
+        lambda: open_new_form(CONTACT_TABLE), outputs=[tabs, table_choice]
     )
     edit_record_choice.input(
         load_edit_record,
@@ -340,7 +399,7 @@ with gr.Blocks(title="second_brain") as app:
             edit_record_choice, candidates_state, edit_category, edit_title,
             edit_attributes, edit_info, chatbot,
         ],
-        outputs=[chatbot, edit_form, edit_status, confirm_delete_button],
+        outputs=edit_result,
     )
     delete_button.click(
         ask_delete,
@@ -350,7 +409,7 @@ with gr.Blocks(title="second_brain") as app:
     confirm_delete_button.click(
         confirm_delete,
         inputs=[edit_record_choice, candidates_state, chatbot],
-        outputs=[chatbot, edit_form, edit_status, confirm_delete_button],
+        outputs=edit_result,
     )
     table_choice.change(
         switch_table,
@@ -367,4 +426,4 @@ if __name__ == "__main__":
     load_dotenv()
     # Fail at startup, not at the first message, if APP_ENV is missing or wrong.
     print(f"Using database environment: {get_app_env()}")
-    app.launch()
+    app.launch(theme=THEME, css=CSS, js=FORCE_DARK_JS)
