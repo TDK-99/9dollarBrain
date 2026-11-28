@@ -39,8 +39,13 @@ def test_project_schema_is_idempotent():
 
 # --- backup: optional and never failing ---------------------------------------------------
 
+WARNING = "::warning title=second_brain::"
+
+
 @pytest.fixture
 def credentials(monkeypatch):
+    """Backup switched on with every field filled in, as on GitHub Actions."""
+    monkeypatch.setenv("ENABLE_BACKUP", "true")
     for env in ("PROD", "BACK"):
         for key in backup.CREDENTIAL_KEYS:
             monkeypatch.setenv(f"DB_{env}_{key}", "x")
@@ -49,25 +54,32 @@ def credentials(monkeypatch):
         yield monkeypatch
 
 
-def test_backup_is_disabled_without_back_credentials(credentials, capsys):
+@pytest.mark.parametrize("value", [None, "", "false", "no"])
+def test_backup_is_disabled_when_the_flag_is_off(credentials, capsys, value):
+    if value is None:
+        credentials.delenv("ENABLE_BACKUP")
+    else:
+        credentials.setenv("ENABLE_BACKUP", value)
+    with patch.object(backup, "setup") as setup:
+        backup.main()
+    setup.assert_not_called()
+    assert capsys.readouterr().out.strip() == "Backup disabled (ENABLE_BACKUP is off)"
+
+
+def test_missing_fields_are_a_warning(credentials, capsys):
+    credentials.delenv("DB_PROD_PASS")
     credentials.delenv("DB_BACK_HOST")
     with patch.object(backup, "setup") as setup:
         backup.main()
     setup.assert_not_called()
-    assert capsys.readouterr().out.startswith("Backup disabled: DB_BACK_HOST")
-
-
-def test_missing_source_is_a_warning(credentials, capsys):
-    credentials.delenv("DB_PROD_PASS")
-    backup.main()
-    assert capsys.readouterr().out.startswith("::warning title=Backup::Backup skipped")
+    assert capsys.readouterr().out.strip() == f"{WARNING}Backup skipped, missing: DB_PROD_PASS, DB_BACK_HOST"
 
 
 def test_database_error_is_a_warning_not_a_failure(credentials, capsys):
     with patch.object(backup, "setup", side_effect=pymysql.err.OperationalError(2003, "host.example")):
         backup.main()
     out = capsys.readouterr().out
-    assert out.strip() == "::warning title=Backup::Backup failed: OperationalError"
+    assert out.strip() == f"{WARNING}Backup failed: OperationalError"
     assert "host.example" not in out
 
 
@@ -76,7 +88,7 @@ def test_count_mismatch_is_a_warning(credentials, capsys):
         backup, "write_tables"
     ), patch.object(backup, "count_rows", return_value={**COUNTS, "info": 0}):
         backup.main()
-    assert "Backup mismatch" in capsys.readouterr().out
+    assert capsys.readouterr().out.startswith(f"{WARNING}Backup mismatch")
 
 
 def test_successful_backup(credentials, capsys):
@@ -87,12 +99,6 @@ def test_successful_backup(credentials, capsys):
     read.assert_called_once_with("PROD")
     write.assert_called_once_with("BACK", DATA)
     assert capsys.readouterr().out.startswith("Backup OK: PROD -> BACK")
-
-
-def test_warn_outside_github_is_a_plain_line(monkeypatch, capsys):
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    backup.warn("something")
-    assert capsys.readouterr().out == "WARNING: something\n"
 
 
 # --- backup: the copy itself ---------------------------------------------------------------

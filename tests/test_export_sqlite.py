@@ -45,14 +45,40 @@ def test_build_sqlite_handles_empty_tables():
 
 @pytest.fixture
 def run(monkeypatch):
-    """Run main() with APP_ENV=DEV and no real .env."""
+    """Run main() switched on, with SMTP filled in, APP_ENV=DEV and no real .env."""
     monkeypatch.setenv("APP_ENV", "DEV")
+    monkeypatch.setenv("ENABLE_OFFLINE_EXPORT", "true")
+    monkeypatch.setenv("SMTP_USER", "me@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "app-password")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
     def _run():
         with patch.object(export_sqlite, "load_dotenv"):
             export_sqlite.main()
 
     return _run
+
+
+@pytest.mark.parametrize("value", [None, "", "false"])
+def test_disabled_when_the_flag_is_off(run, monkeypatch, capsys, value):
+    if value is None:
+        monkeypatch.delenv("ENABLE_OFFLINE_EXPORT")
+    else:
+        monkeypatch.setenv("ENABLE_OFFLINE_EXPORT", value)
+    with patch.object(export_sqlite, "read_source") as read:
+        run()
+    read.assert_not_called()
+    assert capsys.readouterr().out.strip() == "Offline export disabled (ENABLE_OFFLINE_EXPORT is off)"
+
+
+def test_incomplete_smtp_is_a_warning_before_reading_the_database(run, monkeypatch, capsys):
+    monkeypatch.delenv("SMTP_PASSWORD")
+    with patch.object(export_sqlite, "read_source") as read:
+        run()
+    read.assert_not_called()
+    out = capsys.readouterr().out.strip()
+    assert out == "WARNING: Offline export skipped: Missing environment variable(s): SMTP_PASSWORD"
+    assert "app-password" not in out
 
 
 def test_sends_the_buffer_as_attachment(run, capsys):
