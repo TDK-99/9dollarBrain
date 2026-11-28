@@ -3,10 +3,12 @@ name: Backup
 # Optional nightly mirror of PROD onto BACK. It runs only when ENABLE_BACKUP=true
 # (variable or secret of the production environment); otherwise the script
 # prints "Backup disabled" and the run still succeeds.
+# "Run workflow" starts it by hand at any time.
 # Scheduled runs use the default branch (main). Times are UTC.
 on:
   schedule:
     - cron: "0 2 * * *"
+  workflow_dispatch:
 
 jobs:
   backup:
