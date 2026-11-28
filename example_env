@@ -40,6 +40,8 @@ DB_BACK_PASS=
 # Outlook/Office365: SMTP_HOST=smtp.office365.com SMTP_PORT=587 (STARTTLS)
 # ---------------------------------------------------------------------------
 ENABLE_OFFLINE_EXPORT=false
+# How often the nightly GitHub Action sends it: day, 3day or weekly (Sunday)
+OFFLINE_EXPORT_FREQUENCY=weekly
 SMTP_HOST=
 SMTP_PORT=
 SMTP_USER=

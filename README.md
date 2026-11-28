@@ -44,3 +44,9 @@ Switch it on with `ENABLE_OFFLINE_EXPORT=true` and fill in the `SMTP_*` fields
 copy of `info` and `contact` in memory and e-mails it as an attachment; open it
 on the phone with any SQLite app. When it is off, or SMTP is incomplete, the
 script says so and exits without error.
+
+`.github/workflows/offline_export.yml` sends it automatically: the job wakes up
+every night at 03:00 UTC and sends when `OFFLINE_EXPORT_FREQUENCY` says so
+(`day`, `3day` or `weekly` on Sunday); "Run workflow" sends right away. In the
+`production` environment on GitHub add `ENABLE_OFFLINE_EXPORT=true`,
+`OFFLINE_EXPORT_FREQUENCY`, `APP_ENV`, `DB_PROD_*` and the `SMTP_*` secrets.
