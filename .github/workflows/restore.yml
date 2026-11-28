@@ -1,0 +1,35 @@
+name: Restore
+
+# Manual only: copies the BACK database back onto PROD (overwrites PROD).
+# Switched on by ENABLE_BACKUP (variable or secret of the production
+# environment). Stops without touching PROD if BACK has no info or contact rows.
+# Problems are reported as warnings; the run does not fail.
+on:
+  workflow_dispatch:
+
+jobs:
+  restore:
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Copy BACK onto PROD
+        env:
+          ENABLE_BACKUP: ${{ vars.ENABLE_BACKUP || secrets.ENABLE_BACKUP }}
+          DB_PROD_HOST: ${{ secrets.DB_PROD_HOST }}
+          DB_PROD_USER: ${{ secrets.DB_PROD_USER }}
+          DB_PROD_PASS: ${{ secrets.DB_PROD_PASS }}
+          DB_BACK_HOST: ${{ secrets.DB_BACK_HOST }}
+          DB_BACK_USER: ${{ secrets.DB_BACK_USER }}
+          DB_BACK_PASS: ${{ secrets.DB_BACK_PASS }}
+        run: python scripts/restore.py

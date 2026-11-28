@@ -28,6 +28,7 @@ HF_SPACE=
 # Backup (optional): mirror PROD onto BACK every night
 # true to switch it on, then fill in the fields below
 # ---------------------------------------------------------------------------
+# Also switches on the manual restore (BACK -> PROD, scripts/restore.py)
 ENABLE_BACKUP=false
 DB_BACK_HOST=
 DB_BACK_USER=
