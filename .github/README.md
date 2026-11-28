@@ -4,7 +4,7 @@
 
 Stop losing what you learn. Save notes and contacts by chatting, find them again by asking in plain words, and keep a copy you can read on your phone even without internet 📱 — your knowledge, searchable in seconds 🚀
 
-> 💡 **Why "9dollarBrain"?** The name comes from the monthly cost of a Hugging Face **PRO** plan (**$9/month** at the time of writing), which is needed to run the app on a Space. The price is set by Hugging Face and may change. The repository is still called `second_brain`.
+> 💡 **Why "9dollarBrain"?** The name comes from the monthly cost of a Hugging Face **PRO** plan (**$9/month** at the time of writing), which is needed to run the app on a Space. The price is set by Hugging Face and may change.
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Google GenAI](https://img.shields.io/badge/Google_GenAI-Gemini-4285F4?logo=google&logoColor=white)
