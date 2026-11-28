@@ -1,5 +1,7 @@
 """Offline copy: export info and contact to SQLite and e-mail it.
 
+Optional: it runs only when ENABLE_OFFLINE_EXPORT=true. When it is off, or the
+SMTP settings are incomplete, the script says so and exits without error.
 Reads the database selected by APP_ENV (from .env), builds the SQLite database
 in memory (no file on disk) and sends it as an attachment through the SMTP
 settings in .env (see src/mailer.py). On the phone, open the attachment with any
@@ -20,8 +22,11 @@ sys.path.insert(0, str(ROOT))
 from dotenv import load_dotenv  # noqa: E402
 
 from src.db import get_connection  # noqa: E402
-from src.mailer import Attachment, send_email  # noqa: E402
+from src.mailer import Attachment, send_email, smtp_settings  # noqa: E402
 from src.repository import DB_NAME, get_app_env  # noqa: E402
+from src.settings import env_flag, warn  # noqa: E402
+
+ENABLE_FLAG = "ENABLE_OFFLINE_EXPORT"
 
 # Gmail rejects attachments above 25 MB; stay below it.
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
@@ -97,6 +102,16 @@ def build_sqlite(data: dict[str, list[tuple]]) -> bytes:
 
 def main() -> None:
     load_dotenv(ROOT / ".env")
+    if not env_flag(ENABLE_FLAG):
+        print(f"Offline export disabled ({ENABLE_FLAG} is off)")
+        return
+    try:
+        # Check the e-mail settings before touching the database.
+        smtp_settings()
+    except RuntimeError as exc:
+        warn(f"Offline export skipped: {exc}")
+        return
+
     env = get_app_env()
     today = date.today().isoformat()
 
