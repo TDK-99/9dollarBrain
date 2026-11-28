@@ -1,22 +1,28 @@
 # CLAUDE.md
 
 ## Project
-<!-- One or two lines: what it does, how it runs, entry point. -->
+Personal knowledge base ("second brain"): a Gradio chat (`main.py`) where Gemini routes each message to info / write / edit and data lives in TiDB Cloud (MySQL-compatible). Deployed to a Hugging Face Space; optional backup, restore and offline SQLite export run as GitHub Actions.
 
 ## Core modules (I write these myself)
 <!-- One path per line. This list defines the CORE boundary used below. -->
-- `src/...`
+- None for now: Claude writes the code when I ask, after the plan-html deck is finalized.
 
 ## Commands
-<!-- Exact commands. -->
-- Install:
-- Run:
-- Test all:
-- Test one file:
+- Install: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+- Configure: copy `example_env` to `.env` and fill it in
+- Create database and tables (once per environment): `.venv/bin/python scripts/setup_databases.py [PROD DEV BACK]`
+- Run: `.venv/bin/python main.py` (uses the database selected by `APP_ENV`)
+- Test all: `.venv/bin/pytest -q`
+- Test one file: `.venv/bin/pytest -q tests/test_main.py`
+- Backup / restore / offline export: `.venv/bin/python scripts/backup.py`, `scripts/restore.py`, `scripts/export_sqlite.py`
 
 ## Gotchas
 <!-- Only what Claude can't see in the code: env vars, decisions not in the repo. -->
 - Secrets live in `.env`. Never read, print or log their values.
+- `APP_ENV` picks the database (PROD, DEV, BACK); there is no default on purpose.
+- Optional features are off unless `ENABLE_BACKUP` / `ENABLE_OFFLINE_EXPORT` are `true`.
+- TiDB ignores CHECK constraints: allowed values are enforced in code.
+- Plans from the plan-html skill live in `cycles/` and are git-ignored.
 - LLM prompts (in `src/ai_agent.py`) are written in Italian; code, comments and commits stay in English.
 
 ## Working mode: pair programming, not delegation
