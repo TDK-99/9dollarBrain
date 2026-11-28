@@ -231,3 +231,7 @@ develop.ipynb
 cycles/
 # (kept so the skill does not add it again)
 cycles/*/.work/
+
+# Personal Claude Code rules and settings: kept local only
+CLAUDE.md
+.claude/

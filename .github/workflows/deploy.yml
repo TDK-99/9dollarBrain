@@ -10,7 +10,14 @@ on:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Only our own pushes to main: a pull request from a fork also triggers CI,
+    # and must never reach the Space with our HF_TOKEN.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     # HF_TOKEN (secret) and HF_SPACE (variable) live in this GitHub environment.
     environment: production
     runs-on: ubuntu-latest
