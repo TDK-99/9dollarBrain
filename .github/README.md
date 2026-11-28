@@ -1,6 +1,6 @@
 # 🧠 9dollarBrain — AI-Powered Personal Knowledge Base
 
-📖 [Contributing](CONTRIBUTING.md) · ❓ [Get Help](SUPPORT.md)
+📖 [Contributing](CONTRIBUTING.md) · ❓ [Get Help](SUPPORT.md) · 🔒 [Privacy](#-privacy)
 
 Stop losing what you learn. Save notes and contacts by chatting, find them again by asking in plain words, and keep a copy you can read on your phone even without internet 📱 — your knowledge, searchable in seconds 🚀
 
