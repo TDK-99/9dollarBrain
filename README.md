@@ -27,3 +27,12 @@ The YAML header above configures the Hugging Face Space.
 Every push to `main` runs CI; when it passes, `.github/workflows/deploy.yml`
 copies the code to the Hugging Face Space. The Space needs these secrets:
 `APP_ENV=PROD`, `DB_PROD_HOST`, `DB_PROD_USER`, `DB_PROD_PASS`, `LLM_GEMINI`.
+
+## Backup (optional)
+`.github/workflows/backup.yml` runs every night at 02:00 UTC and mirrors the
+PROD database onto a second database (BACK): same rows, same ids, in one
+transaction. To enable it, add these secrets to the `production` environment on
+GitHub: `DB_PROD_HOST`, `DB_PROD_USER`, `DB_PROD_PASS`, `DB_BACK_HOST`,
+`DB_BACK_USER`, `DB_BACK_PASS`. Without the `DB_BACK_*` secrets the run prints
+"Backup disabled" and succeeds. Run it locally with
+`.venv/bin/python scripts/backup.py`.
