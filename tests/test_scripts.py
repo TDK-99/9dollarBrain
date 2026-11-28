@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import pymysql
 import pytest
 
-from scripts import backup, setup_databases
+from scripts import backup, restore, setup_databases
 
 DATA = {
     "info": (["id", "category", "title", "info"], [(1, "tech", "Docker", "ps")]),
@@ -127,3 +127,69 @@ def test_write_tables_rolls_back_on_error():
     conn.commit.assert_not_called()
     conn.rollback.assert_called_once()
     conn.close.assert_called_once()
+
+
+# --- restore: BACK -> PROD, manual only ---------------------------------------------------
+
+@pytest.fixture
+def restore_env(credentials):
+    """Same switch and credentials as the backup."""
+    with patch.object(restore, "load_dotenv"):
+        yield credentials
+
+
+def test_restore_is_disabled_when_the_flag_is_off(restore_env, capsys):
+    restore_env.setenv("ENABLE_BACKUP", "false")
+    with patch.object(restore, "read_tables") as read:
+        restore.main()
+    read.assert_not_called()
+    assert capsys.readouterr().out.strip() == "Restore disabled (ENABLE_BACKUP is off)"
+
+
+def test_restore_missing_fields_are_a_warning(restore_env, capsys):
+    restore_env.delenv("DB_BACK_PASS")
+    with patch.object(restore, "read_tables") as read:
+        restore.main()
+    read.assert_not_called()
+    assert capsys.readouterr().out.strip() == f"{WARNING}Restore skipped, missing: DB_BACK_PASS"
+
+
+def test_restore_never_empties_prod_from_an_empty_back(restore_env, capsys):
+    empty = {"info": (["id"], []), "contact": (["id"], []), "audit_log": (["id"], [(1,)])}
+    with patch.object(restore, "read_tables", return_value=empty), patch.object(
+        restore, "write_tables"
+    ) as write, patch.object(restore, "setup") as setup:
+        restore.main()
+    write.assert_not_called()
+    setup.assert_not_called()
+    assert "Restore skipped: BACK has no info or contact rows" in capsys.readouterr().out
+
+
+def test_restore_error_is_a_warning(restore_env, capsys):
+    with patch.object(restore, "read_tables", side_effect=pymysql.err.OperationalError(2003, "host.example")):
+        restore.main()
+    out = capsys.readouterr().out
+    assert out.strip() == f"{WARNING}Restore failed: OperationalError"
+    assert "host.example" not in out
+
+
+def test_restore_mismatch_is_a_warning(restore_env, capsys):
+    with patch.object(restore, "setup"), patch.object(restore, "read_tables", return_value=DATA), patch.object(
+        restore, "write_tables"
+    ), patch.object(restore, "count_rows", return_value={**COUNTS, "contact": 5}):
+        restore.main()
+    assert capsys.readouterr().out.startswith(f"{WARNING}Restore mismatch")
+
+
+def test_successful_restore_copies_back_onto_prod(restore_env, capsys):
+    with patch.object(restore, "setup") as setup, patch.object(
+        restore, "read_tables", return_value=DATA
+    ) as read, patch.object(restore, "write_tables") as write, patch.object(
+        restore, "count_rows", return_value=COUNTS
+    ):
+        restore.main()
+    read.assert_called_once_with("BACK")
+    setup.assert_called_once()
+    assert setup.call_args.args[0] == "PROD"
+    write.assert_called_once_with("PROD", DATA)
+    assert capsys.readouterr().out.startswith("Restore OK: BACK -> PROD")
