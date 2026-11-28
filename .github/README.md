@@ -16,6 +16,10 @@ Stop losing what you learn. Save notes and contacts by chatting, find them again
 
 ---
 
+https://github.com/user-attachments/assets/a0619478-1df2-4ddd-a853-6fa08e3c66da
+
+---
+
 ## 📑 Table of Contents
 
 - [The Problem](#-the-problem)
