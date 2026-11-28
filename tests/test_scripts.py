@@ -1,0 +1,123 @@
+from unittest.mock import MagicMock, patch
+
+import pymysql
+import pytest
+
+from scripts import backup, setup_databases
+
+DATA = {
+    "info": (["id", "category", "title", "info"], [(1, "tech", "Docker", "ps")]),
+    "contact": (["id", "category", "name", "attributes", "info"], []),
+    "audit_log": (["id", "action"], [(1, "write"), (2, "edit")]),
+}
+COUNTS = {"info": 1, "contact": 0, "audit_log": 2}
+
+
+# --- setup_databases ---------------------------------------------------------------
+
+def test_schema_statements_drops_comments_and_splits(tmp_path):
+    schema = tmp_path / "schema.sql"
+    schema.write_text("-- comment; with semicolon\nCREATE TABLE a (id INT);\n\nCREATE TABLE b (id INT);\n")
+    assert setup_databases.schema_statements(schema) == [
+        "CREATE TABLE a (id INT)",
+        "CREATE TABLE b (id INT)",
+    ]
+
+
+def test_schema_statements_rejects_an_empty_file(tmp_path):
+    schema = tmp_path / "schema.sql"
+    schema.write_text("-- nothing here\n")
+    with pytest.raises(ValueError):
+        setup_databases.schema_statements(schema)
+
+
+def test_project_schema_is_idempotent():
+    statements = setup_databases.schema_statements(setup_databases.SCHEMA_FILE)
+    assert len(statements) == 3
+    assert all(sql.startswith("CREATE TABLE IF NOT EXISTS") for sql in statements)
+
+
+# --- backup: optional and never failing ---------------------------------------------------
+
+@pytest.fixture
+def credentials(monkeypatch):
+    for env in ("PROD", "BACK"):
+        for key in backup.CREDENTIAL_KEYS:
+            monkeypatch.setenv(f"DB_{env}_{key}", "x")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with patch.object(backup, "load_dotenv"):
+        yield monkeypatch
+
+
+def test_backup_is_disabled_without_back_credentials(credentials, capsys):
+    credentials.delenv("DB_BACK_HOST")
+    with patch.object(backup, "setup") as setup:
+        backup.main()
+    setup.assert_not_called()
+    assert capsys.readouterr().out.startswith("Backup disabled: DB_BACK_HOST")
+
+
+def test_missing_source_is_a_warning(credentials, capsys):
+    credentials.delenv("DB_PROD_PASS")
+    backup.main()
+    assert capsys.readouterr().out.startswith("::warning title=Backup::Backup skipped")
+
+
+def test_database_error_is_a_warning_not_a_failure(credentials, capsys):
+    with patch.object(backup, "setup", side_effect=pymysql.err.OperationalError(2003, "host.example")):
+        backup.main()
+    out = capsys.readouterr().out
+    assert out.strip() == "::warning title=Backup::Backup failed: OperationalError"
+    assert "host.example" not in out
+
+
+def test_count_mismatch_is_a_warning(credentials, capsys):
+    with patch.object(backup, "setup"), patch.object(backup, "read_tables", return_value=DATA), patch.object(
+        backup, "write_tables"
+    ), patch.object(backup, "count_rows", return_value={**COUNTS, "info": 0}):
+        backup.main()
+    assert "Backup mismatch" in capsys.readouterr().out
+
+
+def test_successful_backup(credentials, capsys):
+    with patch.object(backup, "setup"), patch.object(backup, "read_tables", return_value=DATA) as read, patch.object(
+        backup, "write_tables"
+    ) as write, patch.object(backup, "count_rows", return_value=COUNTS):
+        backup.main()
+    read.assert_called_once_with("PROD")
+    write.assert_called_once_with("BACK", DATA)
+    assert capsys.readouterr().out.startswith("Backup OK: PROD -> BACK")
+
+
+def test_warn_outside_github_is_a_plain_line(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    backup.warn("something")
+    assert capsys.readouterr().out == "WARNING: something\n"
+
+
+# --- backup: the copy itself ---------------------------------------------------------------
+
+def test_write_tables_replaces_everything_in_one_transaction():
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    with patch.object(backup, "get_connection", return_value=conn):
+        backup.write_tables("BACK", DATA)
+
+    deletes = [c.args[0] for c in cur.execute.call_args_list]
+    assert deletes == ["DELETE FROM `audit_log`", "DELETE FROM `contact`", "DELETE FROM `info`"]
+    inserted = {c.args[0].split("`")[1]: c.args[1] for c in cur.executemany.call_args_list}
+    assert inserted == {"info": DATA["info"][1], "audit_log": DATA["audit_log"][1]}
+    conn.commit.assert_called_once()
+    conn.close.assert_called_once()
+
+
+def test_write_tables_rolls_back_on_error():
+    conn = MagicMock()
+    cur = conn.cursor.return_value.__enter__.return_value
+    cur.executemany.side_effect = pymysql.err.OperationalError(2013, "lost")
+    with patch.object(backup, "get_connection", return_value=conn):
+        with pytest.raises(pymysql.err.OperationalError):
+            backup.write_tables("BACK", DATA)
+    conn.commit.assert_not_called()
+    conn.rollback.assert_called_once()
+    conn.close.assert_called_once()
